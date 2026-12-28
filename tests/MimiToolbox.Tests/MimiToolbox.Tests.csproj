@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Modules/ToolCatalog/MimiToolbox.ToolCatalog.Application/MimiToolbox.ToolCatalog.Application.csproj" />
+    <ProjectReference Include="../../src/Modules/ToolCatalog/MimiToolbox.ToolCatalog.Infrastructure/MimiToolbox.ToolCatalog.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Modules/ToolExecution/MimiToolbox.ToolExecution.Application/MimiToolbox.ToolExecution.Application.csproj" />
+    <ProjectReference Include="../../src/Modules/ToolExecution/MimiToolbox.ToolExecution.Infrastructure/MimiToolbox.ToolExecution.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Modules/Workspace/MimiToolbox.Workspace.Application/MimiToolbox.Workspace.Application.csproj" />
+    <ProjectReference Include="../../src/Modules/Workspace/MimiToolbox.Workspace.Infrastructure/MimiToolbox.Workspace.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
+

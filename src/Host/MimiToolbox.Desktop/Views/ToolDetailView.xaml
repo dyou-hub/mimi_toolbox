@@ -1,0 +1,25 @@
+<UserControl x:Class="MimiToolbox.Desktop.Views.ToolDetailView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <Button Content="←  返回工具目录" Command="{Binding HomeCommand}" Style="{StaticResource GhostButton}" BorderThickness="0" Padding="0,4" HorizontalAlignment="Left" Margin="0,0,0,22"/>
+    <Grid Margin="0,0,0,26"><Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Border Width="62" Height="62" CornerRadius="14" Background="{Binding SelectedTool.IconBackground}" HorizontalAlignment="Left"><TextBlock Text="{Binding SelectedTool.Icon}" Style="{StaticResource Symbol}" Foreground="{Binding SelectedTool.IconColor}" FontSize="31"/></Border>
+      <StackPanel Grid.Column="1"><TextBlock Text="TOOL PLACEHOLDER" Style="{StaticResource Eyebrow}"/><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding SelectedTool.Name}" FontSize="26" FontWeight="SemiBold"/><Border Style="{StaticResource PlanBadge}" Margin="13,0,0,0"><TextBlock Text="{Binding SelectedTool.AvailabilityText}" FontSize="10" Foreground="#A2A9B2"/></Border></StackPanel><TextBlock Text="{Binding SelectedTool.Category}" Style="{StaticResource MutedText}" Margin="0,7,0,0"/></StackPanel>
+      <Button Grid.Column="2" Content="{Binding SelectedTool.FavoriteLabel}" Command="{Binding SelectedTool.FavoriteCommand}" Style="{StaticResource GhostButton}" VerticalAlignment="Center"/>
+    </Grid>
+    <Border BorderBrush="#445247" BorderThickness="1" Background="#202A25" CornerRadius="8" Padding="18,16" Margin="0,0,0,25"><StackPanel><TextBlock Text="这是一张工具占位卡片" Foreground="#B2CBBD" FontSize="12" FontWeight="SemiBold"/><TextBlock Text="具体功能尚未开发或接入。此页面保留工具的导航位置和规划说明，不连接设备，也不执行系统操作。" Foreground="#91A598" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" LineHeight="21"/></StackPanel></Border>
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.5*"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <Border Style="{StaticResource Panel}" Margin="0,0,20,0"><StackPanel><TextBlock Text="期待它能做什么" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,23"/><ItemsControl ItemsSource="{Binding SelectedTool.Capabilities}"><ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,0,0,24"><Grid.ColumnDefinitions><ColumnDefinition Width="25"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="✓" Foreground="#8CAA9B" FontSize="14" VerticalAlignment="Top"/><StackPanel Grid.Column="1"><TextBlock Text="{Binding Title}" FontSize="12" Foreground="#C8D2D7"/><TextBlock Text="{Binding Description}" Style="{StaticResource MutedText}" Margin="0,6,0,0" LineHeight="21"/></StackPanel></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border>
+      <Border Grid.Column="1" Style="{StaticResource Panel}"><StackPanel><TextBlock Text="工具信息" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,21"/>
+        <Grid Margin="0,0,0,18"><TextBlock Text="当前状态" Style="{StaticResource MutedText}"/><TextBlock Text="规划中 · 未接入" FontSize="11" HorizontalAlignment="Right" Foreground="#C7D1D5"/></Grid>
+        <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,0,0,17"/>
+        <Grid Margin="0,0,0,18"><TextBlock Text="工具分类" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding SelectedTool.Category}" FontSize="11" HorizontalAlignment="Right" Foreground="#C7D1D5"/></Grid>
+        <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,0,0,17"/>
+        <TextBlock Text="建议接入" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding SelectedTool.IntegrationHint}" FontSize="11" Foreground="#C7D1D5" Margin="0,7,0,17" TextWrapping="Wrap"/>
+        <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,0,0,17"/>
+        <Grid><TextBlock Text="版本" Style="{StaticResource MutedText}"/><TextBlock Text="{Binding SelectedTool.VersionText}" FontSize="11" HorizontalAlignment="Right" Foreground="#C7D1D5"/></Grid>
+      </StackPanel></Border>
+    </Grid>
+    <TextBlock Text="后续按工具实际形态接入：可以是内嵌页面，也可以打开已有的独立应用。" Style="{StaticResource DimText}" Margin="0,23,0,0"/>
+    <StackPanel Orientation="Horizontal" Margin="0,20,0,0"><Button Content="查看接入方式" Command="{Binding AddToolCommand}" Style="{StaticResource GhostButton}" Margin="0,0,10,0"/><Button Content="检查接入状态" Command="{Binding OpenSelectedToolCommand}" Style="{StaticResource GhostButton}" ToolTip="通过运行用例检查；规划工具不会创建会话或执行操作"/></StackPanel>
+  </StackPanel>
+</UserControl>

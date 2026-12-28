@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../MimiToolbox.ToolCatalog.Domain/MimiToolbox.ToolCatalog.Domain.csproj" />
+    <ProjectReference Include="../MimiToolbox.ToolCatalog.Contracts/MimiToolbox.ToolCatalog.Contracts.csproj" />
+  </ItemGroup>
+</Project>
+
