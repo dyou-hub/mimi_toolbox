@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../MimiToolbox.ToolExecution.Application/MimiToolbox.ToolExecution.Application.csproj" />
-  </ItemGroup>
-</Project>
-

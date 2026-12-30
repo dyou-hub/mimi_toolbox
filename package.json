@@ -1,0 +1,27 @@
+{
+  "name": "mini-toolbox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "remote:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-lan-desk.ps1",
+    "remote:test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-lan-desk.ps1 -Test -Preview",
+    "remote:package": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-lan-desk.ps1 -Package",
+    "dev": "node scripts/serve.mjs",
+    "start": "node scripts/serve.mjs",
+    "test": "node --test",
+    "check": "node scripts/check-boundaries.mjs && node scripts/check-desktop.mjs",
+    "size": "node scripts/size.mjs",
+    "desktop:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-desktop.ps1",
+    "desktop:test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-desktop.ps1 -Test",
+    "desktop:package": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-desktop.ps1",
+    "desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-desktop.ps1",
+    "monitor:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-disk-monitor.ps1",
+    "monitor:test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-disk-monitor.ps1 -Test",
+    "cooler:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-blackshark-cooler.ps1",
+    "cooler:test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-blackshark-cooler.ps1 -Test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

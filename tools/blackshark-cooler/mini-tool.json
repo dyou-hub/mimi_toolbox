@@ -1,0 +1,11 @@
+{
+  "protocolVersion": "1.0",
+  "id": "dev.blackshark.cooler.status",
+  "name": "黑鲨散热控制 · 状态查询",
+  "version": "1.0.0",
+  "description": "读取 GUI 后台的状态快照；完整控制界面请作为普通工具导入 bin/BlackSharkCooler.exe。",
+  "entry": {"type": "executable", "command": "bin/BlackSharkCooler.exe", "args": ["--mini-tool"], "cwd": "."},
+  "parameters": [],
+  "capabilities": ["filesystem.read"],
+  "output": {"transport": "jsonl"}
+}

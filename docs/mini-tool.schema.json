@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mini Tool Protocol 1.0",
+  "type": "object",
+  "required": ["protocolVersion", "id", "name", "version", "entry"],
+  "properties": {
+    "$schema": {"type":"string"},
+    "protocolVersion": {"const":"1.0"},
+    "id": {"type":"string","pattern":"^[a-z][a-z0-9.-]{2,63}$"},
+    "name": {"type":"string","minLength":1,"pattern":"\\S"},
+    "version": {"type":"string","minLength":1,"pattern":"\\S"},
+    "description": {"type":"string"},
+    "category": {"type":"string"},
+    "entry": {
+      "type":"object", "required":["type","command"],
+      "properties": {"type":{"const":"executable"},"command":{"type":"string","minLength":1,"pattern":"\\S"},"args":{"type":"array","items":{"type":"string"}},"cwd":{"type":"string"}}
+    },
+    "parameters": {"type":"array","items":{"$ref":"#/$defs/parameter"}},
+    "capabilities": {"type":"array","uniqueItems":true,"items":{"enum":["filesystem.read","filesystem.write","network","clipboard.read","clipboard.write"]}},
+    "output": {"type":"object","properties":{"transport":{"const":"jsonl"}}}
+  },
+  "$defs": {
+    "parameter": {
+      "type":"object", "required":["key","label","type"],
+      "properties": {
+        "key":{"type":"string","pattern":"^[a-zA-Z][a-zA-Z0-9_]*$"},
+        "label":{"type":"string","minLength":1,"pattern":"\\S"},
+        "description":{"type":"string"},
+        "type":{"enum":["string","number","boolean","select","file","directory"]},
+        "required":{"type":"boolean"},
+        "options":{"type":"array","minItems":1,"items":{"type":"string"}},
+        "default":{}
+      },
+      "allOf": [
+        {"if":{"properties":{"type":{"const":"select"}}},"then":{"required":["options"]}},
+        {"if":{"properties":{"type":{"const":"number"}}},"then":{"properties":{"default":{"type":"number"}}}},
+        {"if":{"properties":{"type":{"const":"boolean"}}},"then":{"properties":{"default":{"type":"boolean"}}}},
+        {"if":{"properties":{"type":{"enum":["string","select","file","directory"]}}},"then":{"properties":{"default":{"type":"string"}}}}
+      ]
+    }
+  },
+  "$comment": "参数 key 唯一、select 默认值属于 options、路径隔离等跨字段语义由宿主额外校验。"
+}

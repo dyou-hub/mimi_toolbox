@@ -1,0 +1,18 @@
+{
+  "$schema": "../mini-tool.schema.json",
+  "protocolVersion": "1.0",
+  "id": "dev.example.image-tool",
+  "name": "我的图片工具",
+  "version": "0.1.0",
+  "description": "协议声明示例，可导入 Demo 预览表单；没有配套可执行文件。",
+  "category": "图片处理",
+  "entry": { "type": "executable", "command": "bin/my-tool.exe", "args": ["--mini-tool"], "cwd": "." },
+  "parameters": [
+    { "key": "input", "label": "输入图片路径", "type": "file", "required": true },
+    { "key": "format", "label": "目标格式", "type": "select", "options": ["webp", "png", "jpeg"], "default": "webp" },
+    { "key": "quality", "label": "图片质量", "type": "number", "default": 85 },
+    { "key": "overwrite", "label": "允许覆盖", "type": "boolean", "default": false }
+  ],
+  "capabilities": ["filesystem.read", "filesystem.write"],
+  "output": { "transport": "jsonl" }
+}
