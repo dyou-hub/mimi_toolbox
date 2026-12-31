@@ -1,0 +1,9 @@
+*
+!.gitignore
+!Main.java
+!Prompt.java
+!AndroidManifest.xml
+!build.py
+!Updates.java
+!README.md
+!metadata.py
