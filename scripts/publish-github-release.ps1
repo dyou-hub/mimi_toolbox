@@ -33,11 +33,19 @@ try {
         $body = @{ tag_name=$manifest.tag; target_commitish=$head; name="Mini_toolbox $($manifest.tag) - GitHub updates and icons"; draft=$true; prerelease=$false; body="Native toolbox with manual version checks, opt-in automatic updates, host-managed tool updates, and four icon families.`n`nAssets: Mini_toolbox (standalone), NearDesk (standalone), DiskMonitor (standalone), BlackSharkCooler (update-only; requires its existing Python and sensor environment).`n`nAll downloads are verified against the per-application feeds in updates/. Personal data and third-party sensor binaries are excluded. Source and setup: README.md." } | ConvertTo-Json
         $release = Invoke-RestMethod -Method Post -Uri "$api/releases" -Headers $headers -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body))
     }
+    if ($release.draft -and $release.target_commitish -ne $head) {
+        $targetBody = @{ target_commitish=$head } | ConvertTo-Json
+        $release = Invoke-RestMethod -Method Patch -Uri "$api/releases/$($release.id)" -Headers $headers -ContentType 'application/json' -Body $targetBody
+    }
     if ($release.target_commitish -ne $head -and $release.target_commitish -ne 'main') { throw 'Existing release targets a different commit; it will not be replaced.' }
-    $tagRef = Invoke-RestMethod -Uri "$api/git/ref/tags/$($manifest.tag)" -Headers $headers
-    $tagCommit = $tagRef.object
-    if ($tagCommit.type -eq 'tag') { $tagCommit = (Invoke-RestMethod -Uri "$api/git/tags/$($tagCommit.sha)" -Headers $headers).object }
-    if ($tagCommit.sha -ne $head) { throw 'Existing tag does not identify the reviewed source commit.' }
+    $tagRef = $null
+    try { $tagRef = Invoke-RestMethod -Uri "$api/git/ref/tags/$($manifest.tag)" -Headers $headers }
+    catch { if (!$release.draft -or [int]$_.Exception.Response.StatusCode -ne 404) { throw 'Could not verify the existing release tag.' } }
+    if ($tagRef) {
+        $tagCommit = $tagRef.object
+        if ($tagCommit.type -eq 'tag') { $tagCommit = (Invoke-RestMethod -Uri "$api/git/tags/$($tagCommit.sha)" -Headers $headers).object }
+        if ($tagCommit.sha -ne $head) { throw 'Existing tag does not identify the reviewed source commit.' }
+    }
     foreach ($asset in $manifest.assets) {
         $existing = @($release.assets | Where-Object name -eq $asset.name)
         if ($existing.Count) {
