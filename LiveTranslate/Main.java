@@ -5,7 +5,7 @@ import android.os.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.*;
-import android.speech.*;
+
 import android.view.*;
 import android.widget.*;
 import java.io.*;
@@ -14,7 +14,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.json.*;
 
-public class Main extends Activity implements RecognitionListener {
+public class Main extends Activity {
     final Handler ui = new Handler(Looper.getMainLooper());
     final ExecutorService worker = Executors.newSingleThreadExecutor();
     final String key = UUID.randomUUID().toString();
@@ -22,7 +22,9 @@ public class Main extends Activity implements RecognitionListener {
     File model;
     volatile java.lang.Process engine;
     volatile boolean closed;
-    SpeechRecognizer recognizer;
+    final Microphone microphone = new Microphone(this);
+    TextView micStatus;
+    ProgressBar level;
     boolean listening, ready, busy;
     String language = "English";
     TextView status;
@@ -89,6 +91,9 @@ public class Main extends Activity implements RecognitionListener {
         english = button(choices,"英语 → 中文",v->select("English"));
         japanese = button(choices,"日语 → 中文",v->select("Japanese"));
         status = label(root,"首次使用请选择 Hy-MT2 的 GGUF 文件",14,0xff35685d);
+        micStatus = label(root,"",14,0xff35685d);
+        level = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        root.addView(level,new LinearLayout.LayoutParams(-1,dp(8)));
         scroll = new ScrollView(this);
         transcript = new LinearLayout(this);
         transcript.setOrientation(LinearLayout.VERTICAL);
@@ -112,7 +117,7 @@ public class Main extends Activity implements RecognitionListener {
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1);
         });
         start = button(actions,"开始听译",v->{
-            if(listening) stop();
+            if(listening) stop(true);
             else if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
                 requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},2);
             else listen();
@@ -241,59 +246,25 @@ public class Main extends Activity implements RecognitionListener {
 
     void listen() {
         if(!ready || closed) return;
-        if(!SpeechRecognizer.isRecognitionAvailable(this)) {
-            status.setText("系统缺少语音识别服务，可使用文字试译");
-            return;
-        }
+        if(active!=null) accept(active.source,true);
         listening=true;
         start.setText("停止");
-        if(recognizer==null) {
-            recognizer=SpeechRecognizer.createSpeechRecognizer(this);
-            recognizer.setRecognitionListener(this);
-        }
-        recognizer.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE,language.equals("English")?"en-US":"ja-JP")
-            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true));
-        status.setText("正在聆听…");
+        micStatus.setText("正在加载语音模型…");
+        microphone.start(language.equals("English") ? "en" : "ja");
     }
 
     void stop() {
+        stop(false);
+    }
+
+    void stop(boolean finish) {
         listening=false;
-        if(recognizer!=null) {
-            recognizer.destroy();
-            recognizer=null;
-        }
-        if(active!=null) accept(active.source,true);
+        microphone.stop(finish);
+        level.setProgress(0);
+        micStatus.setText("");
+        if(!finish && active!=null) accept(active.source,true);
         start.setText("开始听译");
     }
-
-    void receive(Bundle results,boolean end) {
-        if(!listening) return;
-        ArrayList<String> matches=results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        if(matches!=null && !matches.isEmpty()) accept(matches.get(0),end);
-        else if(end && active!=null) accept(active.source,true);
-        if(end) ui.postDelayed(()->{if(listening) listen();},160);
-    }
-
-    public void onPartialResults(Bundle results){ receive(results,false); }
-    public void onResults(Bundle results){ receive(results,true); }
-    public void onError(int error) {
-        if(!listening) return;
-        if(error==SpeechRecognizer.ERROR_NO_MATCH || error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-            if(active!=null) accept(active.source,true);
-            ui.postDelayed(()->{if(listening) listen();},350);
-        } else {
-            stop();
-            status.setText("语音识别中断（"+error+"），请检查语音服务和语言支持");
-        }
-    }
-    public void onReadyForSpeech(Bundle b){}
-    public void onBeginningOfSpeech(){}
-    public void onRmsChanged(float db){}
-    public void onBufferReceived(byte[] b){}
-    public void onEndOfSpeech(){}
-    public void onEvent(int type,Bundle b){}
 
     void accept(String source, boolean end) {
         if(source.trim().isEmpty()) return;
@@ -352,6 +323,7 @@ public class Main extends Activity implements RecognitionListener {
     protected void onPause(){ stop(); super.onPause(); }
     protected void onDestroy(){
         closed=true;
+        microphone.close();
         worker.shutdownNow();
         if(engine!=null) engine.destroy();
         super.onDestroy();

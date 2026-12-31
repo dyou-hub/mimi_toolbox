@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "appId": "live-translate",
-  "version": "1.1.0",
-  "versionCode": 2,
-  "downloadUrl": "https://github.com/dyou-hub/mimi_toolbox/releases/download/live-translate-v1.1.0/LiveTranslate.apk",
-  "releaseUrl": "https://github.com/dyou-hub/mimi_toolbox/releases/tag/live-translate-v1.1.0",
-  "sha256": "adafa3206e336cdd20db03942fafa1fed7934516788f61d133d990ae39791df7",
-  "sizeBytes": 81671786
+  "version": "1.2.0",
+  "versionCode": 3,
+  "downloadUrl": "https://github.com/dyou-hub/mimi_toolbox/releases/download/live-translate-v1.2.0/LiveTranslate.apk",
+  "releaseUrl": "https://github.com/dyou-hub/mimi_toolbox/releases/tag/live-translate-v1.2.0",
+  "sha256": "617044b5e2eaad2d5105b5a5962dd05fe187df74de6c31a8915e9b9c287bf4cf",
+  "sizeBytes": 199989386
 }
