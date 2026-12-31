@@ -1,12 +1,12 @@
-param([string]$Tag = 'v0.2.0', [switch]$SkipBuild)
+param([string]$Tag = 'v0.2.0', [switch]$SkipBuild, [ValidateSet('all','mini-toolbox','neardesk','disk-monitor','blackshark-cooler')][string]$AppId = 'all')
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
 if ($Tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Use a stable vMAJOR.MINOR.PATCH release tag.' }
 if (!$SkipBuild) {
-    & "$PSScriptRoot/build-desktop.ps1"
-    & "$PSScriptRoot/build-disk-monitor.ps1"
-    & "$PSScriptRoot/build-lan-desk.ps1"
-    & "$PSScriptRoot/build-blackshark-cooler.ps1"
+    if ($AppId -in 'all','mini-toolbox') { & "$PSScriptRoot/build-desktop.ps1" }
+    if ($AppId -in 'all','disk-monitor') { & "$PSScriptRoot/build-disk-monitor.ps1" }
+    if ($AppId -in 'all','neardesk') { & "$PSScriptRoot/build-lan-desk.ps1" }
+    if ($AppId -in 'all','blackshark-cooler') { & "$PSScriptRoot/build-blackshark-cooler.ps1" }
 }
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -23,11 +23,13 @@ $applications = @(
     @{ Id='blackshark-cooler'; Version='1.1.0'; Source="$taskRoot/tools/blackshark-cooler"; Executable='bin/BlackSharkCooler.exe'; Asset='BlackSharkCooler-Update.zip'; Files=@('bin/BlackSharkCooler.exe','bin/BlackSharkCooler.exe.config','bin/MiniToolbox.Updates.dll','bin/MiniToolbox.UpdateHost.exe','bin/update.json','mini-tool.json','requirements.txt'); Notes='Cooler update only: requires the existing Python/PySide6 and sensor environment. Personal settings and sensor binaries are preserved.' }
 )
 $assets = @()
+if ($AppId -ne 'all') { $applications = @($applications | Where-Object { $_.Id -eq $AppId }) }
 foreach ($app in $applications) {
     $descriptorPath = if ($app.Id -eq 'blackshark-cooler') { Join-Path $app.Source 'bin/update.json' } else { Join-Path $app.Source 'update.json' }
     $descriptor = [IO.File]::ReadAllText($descriptorPath) | ConvertFrom-Json
     if ($descriptor.appId -ne $app.Id -or $descriptor.executable -ne $app.Executable) { throw 'Application descriptor does not match package identity.' }
     $app.Version = $descriptor.version
+    if ($app.Id -eq 'neardesk' -and ([version]$app.Version) -ge ([version]'1.3.0')) { $app.Notes = 'NearDesk: encrypted per-device remembered passwords, one-click reconnection, latest-frame streaming, frame acknowledgements and lower capture overhead. Existing data is preserved.' }
     $fileVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $app.Source $app.Executable)).FileVersion
     if ($fileVersion -ne ($app.Version + '.0')) { throw "EXE version differs from update descriptor: $($app.Id)" }
     $stage = Join-Path $stageRoot $app.Id
@@ -79,4 +81,4 @@ foreach ($app in $applications) {
     Write-Host "$($app.Id) $($app.Version): $size bytes"
 }
 [IO.File]::WriteAllText("$releaseRoot/github-assets.json",(@{tag=$Tag;assets=$assets} | ConvertTo-Json -Depth 6),$utf8)
-Write-Host 'Ready: release/github-assets.json and updates/*.json'
+Write-Host "Ready: release/github-assets.json and the selected application feeds ($AppId)"

@@ -1,9 +1,12 @@
-param([string]$Repository = 'dyou-hub/mimi_toolbox', [string]$AssetsFile = '')
+param([string]$Repository = 'dyou-hub/mimi_toolbox', [string]$AssetsFile = '', [string]$Title = '', [string]$NotesFile = '')
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
 if (!$AssetsFile) { $AssetsFile = Join-Path $taskRoot 'release/github-assets.json' }
 if ($Repository -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { throw 'Invalid GitHub repository.' }
 $manifest = [IO.File]::ReadAllText($AssetsFile) | ConvertFrom-Json
+if (!$Title) { $Title = "Mini_toolbox $($manifest.tag) - GitHub updates and icons" }
+$releaseNotes = "Native toolbox with manual version checks, opt-in automatic updates, host-managed tool updates, and four icon families.`n`nAssets: Mini_toolbox (standalone), NearDesk (standalone), DiskMonitor (standalone), BlackSharkCooler (update-only; requires its existing Python and sensor environment).`n`nAll downloads are verified against the per-application feeds in updates/. Personal data and third-party sensor binaries are excluded. Source and setup: README.md."
+if ($NotesFile) { $releaseNotes = [IO.File]::ReadAllText([IO.Path]::GetFullPath($NotesFile)) }
 if ($manifest.tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid release tag.' }
 foreach ($asset in $manifest.assets) {
     if (!(Test-Path -LiteralPath $asset.file)) { throw "Missing asset: $($asset.name)" }
@@ -30,7 +33,7 @@ try {
     try { $release=Invoke-RestMethod -Uri "$api/releases/tags/$($manifest.tag)" -Headers $headers }
     catch { if ([int]$_.Exception.Response.StatusCode -ne 404) { throw 'Could not inspect release state.' } }
     if (!$release) {
-        $body = @{ tag_name=$manifest.tag; target_commitish=$head; name="Mini_toolbox $($manifest.tag) - GitHub updates and icons"; draft=$true; prerelease=$false; body="Native toolbox with manual version checks, opt-in automatic updates, host-managed tool updates, and four icon families.`n`nAssets: Mini_toolbox (standalone), NearDesk (standalone), DiskMonitor (standalone), BlackSharkCooler (update-only; requires its existing Python and sensor environment).`n`nAll downloads are verified against the per-application feeds in updates/. Personal data and third-party sensor binaries are excluded. Source and setup: README.md." } | ConvertTo-Json
+        $body = @{ tag_name=$manifest.tag; target_commitish=$head; name=$Title; draft=$true; prerelease=$false; body=$releaseNotes } | ConvertTo-Json
         $release = Invoke-RestMethod -Method Post -Uri "$api/releases" -Headers $headers -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body))
     }
     if ($release.draft -and $release.target_commitish -ne $head) {

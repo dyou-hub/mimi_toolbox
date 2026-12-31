@@ -25,6 +25,7 @@ namespace NearDesk
         {
             string root = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data-tests-" + Guid.NewGuid().ToString("N"));
             var store = new LocalSettings(root);
+            File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "performance-results.txt"), "");
             try {
                 Check(AppRules.ValidPassword("AbCd") && AppRules.ValidPassword("x") && !AppRules.ValidPassword("abc1") && !AppRules.ValidPassword("abc\n") && !AppRules.ValidPassword(""), "English-only password validation");
                 Check(AppRules.PasswordEquals("NearDesk", "NEARDESK"), "Case-insensitive comparison");
@@ -36,7 +37,15 @@ namespace NearDesk
                     store.Trust("127.0.0.1", LocalSettings.Fingerprint(cert));
                     Check(store.Pin("127.0.0.1") == LocalSettings.Fingerprint(cert), "Persisted peer fingerprint");
                     Check(store.Devices().Length == 1 && store.Devices()[0].Id == LocalSettings.Fingerprint(cert), "Version 1.0 IP trust migrates to remembered identity");
+                    string savedIdentity = LocalSettings.Fingerprint(cert);
+                    store.SaveDevicePassword(savedIdentity, "RememberLetters");
+                    Check(new LocalSettings(root).DevicePassword(savedIdentity) == "RememberLetters", "Remembered device password survives settings reload");
+                    Check(!System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(root, "credential-" + savedIdentity + ".dat"))).Contains("RememberLetters"), "Remembered password is protected by DPAPI at rest");
+                    Check(store.DevicePassword(new string('F', 64)) == null, "Saved password is not reused for a different device identity");
+                    store.ForgetDevicePassword(savedIdentity); Check(store.DevicePassword(savedIdentity) == null, "Individual saved password can be forgotten");
+                    store.SaveDevicePassword(savedIdentity, "RememberLetters");
                     store.ClearTrust(); Check(store.Pin("127.0.0.1") == null, "Clear device trust");
+                    Check(store.DevicePassword(savedIdentity) == null, "Clearing trusted devices also removes stored remote passwords");
                     byte[] actualFrame = DesktopCapture.Capture();
                     Check(SessionWindow.DecodeFrame(actualFrame).PixelWidth == System.Windows.Forms.Screen.PrimaryScreen.Bounds.Width, "Viewer decoding preserves native resolution without 1600px cap");
                     using (var memory = new MemoryStream(actualFrame)) {
@@ -59,17 +68,19 @@ namespace NearDesk
                         int port = host.Port;
                         string id = LocalSettings.Fingerprint(cert);
                         store.Remember(new KnownDevice { Id = id, Name = "Test Workstation", Ip = "192.168.100.21", Port = port });
+                        store.SaveDevicePassword(id, "MyLetters");
                         var remembered = new LocalSettings(root).Devices().Single();
                         Check(remembered.Id == id && remembered.Ip == "192.168.100.21", "Remembered device survives settings reload");
                         using (var responder = new DiscoveryResponder(id, "Test Workstation", port, 0)) {
                             var discovered = DeviceDiscovery.Discover(responder.Port, new[] { "127.0.0.1" }, 450);
                             var moved = discovered.Single(d => d.Id == remembered.Id);
                             Check(moved.Ip != remembered.Ip && moved.Port == port && moved.Name == remembered.Name, "UDP discovery locates remembered identity at changed IP");
-                            using (var resolved = RemoteClient.Connect(moved.Ip, "MyLetters", c => LocalSettings.Fingerprint(c) == remembered.Id, moved.Port)) {
+                            using (var resolved = RemoteClient.Connect(moved.Ip, store.DevicePassword(remembered.Id), c => LocalSettings.Fingerprint(c) == remembered.Id, moved.Port)) {
                                 Check(resolved.PeerId == remembered.Id, "Reconnection verifies remembered TLS identity at discovered address");
                             }
                             store.Remember(moved);
                             Check(store.Devices().Length == 1 && store.Devices()[0].Ip == moved.Ip, "Changed IP updates existing device rather than adding duplicate");
+                            Check(store.DevicePassword(moved.Id) == "MyLetters", "Saved credential remains bound to identity after IP changes");
                         }
                         host.Start("MyLetters", true, 0); port = host.Port;
                         Check(DeviceDiscovery.ParseReply(Wire.Text("NEARDESK_DEVICE_1|badnonce|" + id + "|45832|VGVzdA=="), "expected", new IPEndPoint(IPAddress.Loopback, 45833)) == null, "Discovery ignores unrelated response nonce");
@@ -125,6 +136,7 @@ namespace NearDesk
                         Check(!host.Running, "Listener stopped after revocation");
                         Reject(() => { using (var tcp = new TcpClient("127.0.0.1", port)) { } }, "No connections after host shutdown");
                     }
+                    PerformanceChecks.Run(cert, actualFrame, Check);
                 }
                 var commands = new ConcurrentQueue<byte[]>();
                 using (var input = new NativeInput(d => commands.Enqueue(d))) {

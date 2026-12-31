@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -50,6 +51,23 @@ namespace NearDesk
         }
         public string Pin(string ip) { return Read("peer-" + ip + ".dat"); }
         public void Trust(string ip, string fingerprint) { Write("peer-" + ip + ".dat", fingerprint); }
+        public string DevicePassword(string identity)
+        {
+            if (!KnownDevice.ValidId(identity)) return null;
+            string value = Read("credential-" + identity + ".dat");
+            return AppRules.ValidPassword(value) ? value : null;
+        }
+        public void SaveDevicePassword(string identity, string value)
+        {
+            if (!KnownDevice.ValidId(identity) || !AppRules.ValidPassword(value)) throw new ArgumentException("无效设备或密码。");
+            Write("credential-" + identity + ".dat", value);
+        }
+        public void ForgetDevicePassword(string identity)
+        {
+            if (!KnownDevice.ValidId(identity)) return;
+            string file = Path.Combine(folder, "credential-" + identity + ".dat");
+            if (File.Exists(file)) File.Delete(file);
+        }
         public KnownDevice[] Devices()
         {
             string text = Read("devices.dat");
@@ -69,11 +87,17 @@ namespace NearDesk
         public void Remember(KnownDevice device)
         {
             if (KnownDevice.Parse(device.Serialize()) == null) throw new ArgumentException("无效设备记录。");
-            var all = new[] { device }.Concat(Devices().Where(d => d.Id != device.Id)).Take(64).ToArray();
+            var previous = Devices();
+            var all = new[] { device }.Concat(previous.Where(d => d.Id != device.Id)).Take(64).ToArray();
             Write("devices.dat", string.Join("\n", all.Select(d => d.Serialize())));
+            foreach (var removed in previous.Where(d => !all.Any(saved => saved.Id == d.Id))) ForgetDevicePassword(removed.Id);
             Trust(device.Ip, device.Id);
         }
-        public void ClearTrust() { foreach (string file in Directory.GetFiles(folder, "peer-*.dat")) File.Delete(file); Write("devices.dat", ""); }
+        public void ClearTrust() {
+            foreach (string file in Directory.GetFiles(folder, "peer-*.dat")) File.Delete(file);
+            foreach (string file in Directory.GetFiles(folder, "credential-*.dat")) File.Delete(file);
+            Write("devices.dat", "");
+        }
         public static string Fingerprint(X509Certificate certificate)
         {
             using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(certificate.GetRawCertData())).Replace("-", "");
@@ -88,13 +112,19 @@ namespace NearDesk
     internal static class Wire
     {
         public const int Port = 45832;
-        public const byte Auth = 1, Welcome = 2, Frame = 3, Input = 4, Release = 5, Ping = 6, Denied = 7, Quality = 8;
+        public const byte Auth = 1, Welcome = 2, Frame = 3, Input = 4, Release = 5, Ping = 6, Denied = 7, Quality = 8, StreamOptions = 9, FrameAck = 10;
         public const int MaxFrame = 48 * 1024 * 1024;
         public static byte[] Text(string text) { return Encoding.UTF8.GetBytes(text); }
         public static void Write(Stream stream, byte kind, byte[] data)
         {
-            byte[] size = BitConverter.GetBytes(data.Length + 1);
-            stream.Write(size, 0, 4); stream.WriteByte(kind); stream.Write(data, 0, data.Length); stream.Flush();
+            // Small control packets occupy one TLS write instead of three tiny records.
+            if (data.Length <= 4096) {
+                byte[] packet = new byte[data.Length + 5]; Buffer.BlockCopy(BitConverter.GetBytes(data.Length + 1), 0, packet, 0, 4);
+                packet[4] = kind; Buffer.BlockCopy(data, 0, packet, 5, data.Length); stream.Write(packet, 0, packet.Length);
+            } else {
+                byte[] header = new byte[5]; Buffer.BlockCopy(BitConverter.GetBytes(data.Length + 1), 0, header, 0, 4); header[4] = kind;
+                stream.Write(header, 0, header.Length); stream.Write(data, 0, data.Length);
+            }
         }
         static byte[] Exact(Stream stream, int count)
         {
@@ -120,7 +150,7 @@ namespace NearDesk
     {
         readonly object gate = new object();
         readonly X509Certificate2 certificate;
-        readonly Func<VideoQuality, byte[]> capture;
+        readonly Func<IFrameSource> captureFactory;
         readonly Func<NativeInput> inputFactory;
         readonly Dictionary<string, Queue<DateTime>> failures = new Dictionary<string, Queue<DateTime>>();
         readonly HashSet<TcpClient> pending = new HashSet<TcpClient>();
@@ -136,7 +166,8 @@ namespace NearDesk
         public int Port { get; private set; }
         public bool Running { get { lock (gate) return listener != null; } }
         public HostService(X509Certificate2 cert, Func<byte[]> frameSource, Func<NativeInput> inputs) : this(cert, quality => frameSource(), inputs) { }
-        public HostService(X509Certificate2 cert, Func<VideoQuality, byte[]> frameSource, Func<NativeInput> inputs) { certificate = cert; capture = frameSource; inputFactory = inputs; }
+        public HostService(X509Certificate2 cert, Func<VideoQuality, byte[]> frameSource, Func<NativeInput> inputs) : this(cert, () => new DelegateFrameSource(frameSource), inputs) { }
+        public HostService(X509Certificate2 cert, Func<IFrameSource> frameFactory, Func<NativeInput> inputs) { certificate = cert; captureFactory = frameFactory; inputFactory = inputs; }
         public void Start(string value, bool allowInput, int port)
         {
             Stop();
@@ -197,33 +228,44 @@ namespace NearDesk
                         if (active != null) { Wire.Write(ssl, Wire.Denied, Wire.Text("本机已有一个远程会话，请稍后再试。")); return; }
                         active = client; claimed = true; controls = inputAllowed;
                     }
-                    Wire.Write(ssl, Wire.Welcome, new byte[] { (byte)(controls ? 1 : 0), 1 }.Concat(Wire.Text(Environment.MachineName)).ToArray());
+                    Wire.Write(ssl, Wire.Welcome, new byte[] { (byte)(controls ? 1 : 0), 3 }.Concat(Wire.Text(Environment.MachineName)).ToArray());
                     client.ReceiveTimeout = 12000;
                     input = inputFactory();
                     lock (gate) { if (epoch != generation) return; activeInput = input; }
                     Report("●  " + ip + (controls ? " 正在控制本机" : " 正在查看本机"));
                     NativeInput currentInput = input;
                     VideoQuality profile = VideoQuality.Original;
-                    var reader = Task.Run(() => {
-                        try { while (true) {
-                            Packet packet = Wire.Read(ssl, 1024);
+                    int useFrameAck = 0;
+                    var acknowledged = new AutoResetEvent(false);
+                    Action<Packet> dispatch = packet => {
                             lock (gate) {
-                                if (epoch != generation) break;
+                                if (epoch != generation) throw new IOException("本机访问已关闭。");
                                 if (packet.Kind == Wire.Input && controls) currentInput.Apply(packet.Data);
                                 else if (packet.Kind == Wire.Release) currentInput.ReleaseAll();
                                 else if (packet.Kind == Wire.Quality && packet.Data.Length == 1) Interlocked.Exchange(ref profile, VideoQuality.FromId(packet.Data[0]));
+                                else if (packet.Kind == Wire.StreamOptions && packet.Data.Length == 1 && packet.Data[0] == 1) Volatile.Write(ref useFrameAck, 1);
+                                else if (packet.Kind == Wire.FrameAck && packet.Data.Length == 0) acknowledged.Set();
                                 else if (packet.Kind != Wire.Ping && packet.Kind != Wire.Input) throw new IOException("无效控制消息。");
                             }
-                        } } catch { client.Close(); }
+                    };
+                    // New clients negotiate before any frame is sent, eliminating startup backlog.
+                    dispatch(Wire.Read(ssl, 1024));
+                    var reader = Task.Run(() => {
+                        try { while (true) {
+                            dispatch(Wire.Read(ssl, 1024));
+                        } } catch { client.Close(); } finally { acknowledged.Set(); }
                     });
-                    while (!reader.IsCompleted) {
-                        lock (gate) if (epoch != generation) break;
-                        VideoQuality selected = Volatile.Read(ref profile);
-                        byte[] frame = capture(selected);
-                        if (frame.Length >= Wire.MaxFrame) throw new IOException("画面数据过大，请选择高清或流畅画质。");
-                        Wire.Write(ssl, Wire.Frame, frame);
-                        Thread.Sleep(selected.Interval);
-                    }
+                    try { using (var frames = new LatestFramePump(captureFactory, () => Volatile.Read(ref profile))) {
+                        while (!reader.IsCompleted) {
+                            lock (gate) if (epoch != generation) break;
+                            var frame = frames.Take(250); if (frame == null) continue;
+                            Wire.Write(ssl, Wire.Frame, frame.Data);
+                            // Keep a single frame in transit. Capture continues into the newest-frame slot.
+                            if (Volatile.Read(ref useFrameAck) != 0) {
+                                while (!acknowledged.WaitOne(100)) { if (reader.IsCompleted) break; lock (gate) if (epoch != generation) break; }
+                            }
+                        }
+                    } } finally { client.Close(); reader.ContinueWith(task => acknowledged.Dispose(), TaskScheduler.Default); }
                 }
             } catch (Exception ex) { if (claimed && !(ex is IOException) && !(ex is SocketException) && !(ex is ObjectDisposedException)) Report("会话结束：" + ex.Message); }
             finally {
@@ -250,10 +292,11 @@ namespace NearDesk
     {
         readonly TcpClient tcp;
         readonly SslStream stream;
-        readonly BlockingCollection<Packet> outgoing = new BlockingCollection<Packet>(256);
+        readonly ControlOutbox outgoing = new ControlOutbox();
         int disposed;
         public bool CanControl { get; private set; }
         public bool CanSetQuality { get; private set; }
+        public bool CanUseFrameAck { get; private set; }
         public string PeerId { get; private set; }
         public string PeerName { get; private set; }
         public event Action<byte[]> Frame;
@@ -275,11 +318,14 @@ namespace NearDesk
                     if (answer.Kind == Wire.Denied) throw new IOException(Encoding.UTF8.GetString(answer.Data));
                     if (answer.Kind != Wire.Welcome || answer.Data.Length < 1) throw new IOException("对方使用了不兼容的协议。");
                     tcp.ReceiveTimeout = 12000;
-                    return new RemoteClient(tcp, ssl, answer.Data[0] == 1) {
-                        CanSetQuality = answer.Data.Length >= 2 && answer.Data[1] == 1,
+                    var connected = new RemoteClient(tcp, ssl, answer.Data[0] == 1) {
+                        CanSetQuality = answer.Data.Length >= 2 && (answer.Data[1] & 1) != 0,
+                        CanUseFrameAck = answer.Data.Length >= 2 && (answer.Data[1] & 2) != 0,
                         PeerId = LocalSettings.Fingerprint(ssl.RemoteCertificate),
                         PeerName = answer.Data.Length > 2 ? Encoding.UTF8.GetString(answer.Data, 2, answer.Data.Length - 2) : "远程工作站"
                     };
+                    if (connected.CanUseFrameAck) Wire.Write(ssl, Wire.StreamOptions, new byte[] { 1 });
+                    return connected;
                 } catch { ssl.Dispose(); throw; }
             } catch { tcp.Close(); throw; }
         }
@@ -288,7 +334,7 @@ namespace NearDesk
             Task.Run(() => {
                 try { while (Volatile.Read(ref disposed) == 0) {
                     Packet packet;
-                    if (outgoing.TryTake(out packet, 2000)) Wire.Write(stream, packet.Kind, packet.Data);
+                    if (outgoing.Take(out packet, 2000)) Wire.Write(stream, packet.Kind, packet.Data);
                     else Wire.Write(stream, Wire.Ping, new byte[0]);
                 } } catch (Exception ex) { Finish(ex.Message); }
             });
@@ -297,23 +343,25 @@ namespace NearDesk
                     Packet packet = Wire.Read(stream, Wire.MaxFrame);
                     if (packet.Kind != Wire.Frame || packet.Data.Length == 0) throw new IOException("收到无效屏幕数据。");
                     var handler = Frame; if (handler != null) handler(packet.Data);
+                    if (CanUseFrameAck && !outgoing.Put(new Packet(Wire.FrameAck, new byte[0]))) throw new IOException("画面确认队列拥堵。");
                 } } catch (Exception ex) { Finish(ex.Message); }
             });
         }
         public void Send(byte[] data)
         {
             if (!CanControl || Volatile.Read(ref disposed) != 0) return;
-            if (!outgoing.TryAdd(new Packet(Wire.Input, data))) Finish("控制消息拥堵，已断开以释放按键。");
+            if (!outgoing.Put(new Packet(Wire.Input, data))) Finish("控制消息拥堵，已断开以释放按键。");
         }
-        public void Release() { if (Volatile.Read(ref disposed) == 0 && !outgoing.TryAdd(new Packet(Wire.Release, new byte[0]))) Finish("连接拥堵，已释放会话。"); }
+        public void Release() { if (Volatile.Read(ref disposed) == 0 && !outgoing.Put(new Packet(Wire.Release, new byte[0]))) Finish("连接拥堵，已释放会话。"); }
         public void SetQuality(VideoQuality quality)
         {
-            if (CanSetQuality && Volatile.Read(ref disposed) == 0 && !outgoing.TryAdd(new Packet(Wire.Quality, new[] { quality.Id }))) Finish("连接拥堵，请重新连接。");
+            if (CanSetQuality && Volatile.Read(ref disposed) == 0 && !outgoing.Put(new Packet(Wire.Quality, new[] { quality.Id }))) Finish("连接拥堵，请重新连接。");
         }
         void Finish(string message)
         {
             if (Interlocked.Exchange(ref disposed, 1) != 0) return;
             tcp.Close();
+            outgoing.Close();
             var handler = Ended; if (handler != null) handler(message);
         }
         public void Dispose() { Finish("连接已关闭。"); }

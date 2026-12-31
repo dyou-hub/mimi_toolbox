@@ -19,9 +19,23 @@ namespace NearDesk
         }
         public static byte[] Capture(VideoQuality profile)
         {
-            Rectangle bounds = Forms.Screen.PrimaryScreen.Bounds;
-            using (var original = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format24bppRgb)) {
-                using (var graphics = Graphics.FromImage(original)) {
+            using (var source = new Session()) return source.Capture(profile);
+        }
+        internal sealed class Session : IFrameSource
+        {
+            static readonly ImageCodecInfo codec = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
+            readonly MemoryStream encoded = new MemoryStream(512 * 1024);
+            readonly EncoderParameters parameters = new EncoderParameters(1);
+            Bitmap original, scaled;
+            Graphics graphics, scaling;
+            int jpegQuality = -1;
+            public byte[] Capture(VideoQuality profile)
+            {
+                Rectangle bounds = Forms.Screen.PrimaryScreen.Bounds;
+                if (original == null || original.Width != bounds.Width || original.Height != bounds.Height) {
+                    if (graphics != null) graphics.Dispose(); if (original != null) original.Dispose();
+                    original = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format24bppRgb); graphics = Graphics.FromImage(original);
+                }
                     graphics.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
                     var cursor = new Native.CursorInfo { Size = Marshal.SizeOf(typeof(Native.CursorInfo)) };
                     if (Native.GetCursorInfo(ref cursor) && cursor.Flags == 1) {
@@ -29,16 +43,29 @@ namespace NearDesk
                         try { Native.DrawIconEx(dc, cursor.Position.X - bounds.X, cursor.Position.Y - bounds.Y, cursor.Cursor, 0, 0, 0, IntPtr.Zero, 3); }
                         finally { graphics.ReleaseHdc(dc); }
                     }
-                }
                 double ratio = profile.MaxWidth == 0 ? 1.0 : Math.Min(1.0, (double)profile.MaxWidth / bounds.Width);
-                using (var scaled = new Bitmap(original, new Size(Math.Max(1, (int)(bounds.Width * ratio)), Math.Max(1, (int)(bounds.Height * ratio)))))
-                using (var memory = new MemoryStream())
-                using (var quality = new EncoderParameters(1)) {
-                    quality.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)profile.JpegQuality);
-                    var codec = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
-                    scaled.Save(memory, codec, quality);
-                    return memory.ToArray();
+                Bitmap output = original;
+                if (ratio < 1.0) {
+                    var size = new Size(Math.Max(1, (int)(bounds.Width * ratio)), Math.Max(1, (int)(bounds.Height * ratio)));
+                    if (scaled == null || scaled.Size != size) {
+                        if (scaling != null) scaling.Dispose(); if (scaled != null) scaled.Dispose();
+                        scaled = new Bitmap(size.Width, size.Height, PixelFormat.Format24bppRgb); scaling = Graphics.FromImage(scaled);
+                        scaling.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                        scaling.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+                    }
+                    scaling.DrawImage(original, new Rectangle(Point.Empty, size)); output = scaled;
                 }
+                if (jpegQuality != profile.JpegQuality) {
+                    if (parameters.Param[0] != null) parameters.Param[0].Dispose();
+                    parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)profile.JpegQuality); jpegQuality = profile.JpegQuality;
+                }
+                encoded.SetLength(0); output.Save(encoded, codec, parameters); return encoded.ToArray();
+            }
+            public void Dispose()
+            {
+                if (graphics != null) graphics.Dispose(); if (scaling != null) scaling.Dispose();
+                if (original != null) original.Dispose(); if (scaled != null) scaled.Dispose();
+                parameters.Dispose(); encoded.Dispose();
             }
         }
     }

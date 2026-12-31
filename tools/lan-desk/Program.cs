@@ -85,13 +85,20 @@ namespace NearDesk
             string qualitySetting = settings.Read("quality.dat");
             Get<ComboBox>("QualityChoice").SelectedItem = byte.TryParse(qualitySetting, out qualityId) && qualityId <= 2 ? VideoQuality.FromId(qualityId) : VideoQuality.Original;
             Get<ComboBox>("QualityChoice").SelectionChanged += delegate { SaveQuality((VideoQuality)Get<ComboBox>("QualityChoice").SelectedItem); };
+            Get<ComboBox>("KnownDevices").SelectionChanged += delegate { FillDevicePassword(); };
             RefreshKnown();
+            On("ForgetRemotePassword", delegate {
+                var device = Get<ComboBox>("KnownDevices").SelectedItem as KnownDevice;
+                if (device == null) return;
+                try { settings.ForgetDevicePassword(device.Id); SetRemotePassword(""); Get<CheckBox>("RememberPassword").IsChecked = false; Notify("已删除这台设备保存的密码。"); }
+                catch (Exception ex) { Notify("无法删除密码：" + ex.Message); }
+            });
             On("Authorize", delegate { SetAccess(true); });
             On("Skip", delegate { SetAccess(false); });
             On("StopAccess", delegate { SetAccess(false); });
             On("SettingsNav", delegate { Get<Border>("Overlay").Visibility = Visibility.Visible; });
             On("HomeNav", delegate { Get<TextBox>("RemoteIp").Focus(); });
-            On("SessionsNav", delegate { Notify("选择已记住的设备并填写密码，再点“再次连接”；软件会自动查找设备的新 IP。"); Get<ComboBox>("KnownDevices").Focus(); });
+            On("SessionsNav", delegate { Notify("选择设备后点击“一键连接”；已勾选记住密码的设备无需再次输入。"); Get<ComboBox>("KnownDevices").Focus(); });
             On("CopyIp", delegate {
                 try { if (AppRules.Addresses().Length == 0) { Notify("尚未找到局域网 IP，请检查网络。"); return; } Clipboard.SetText(Get<TextBlock>("LocalIp").Text); Notify("本机 IP 已复制；将鼠标移到 IP 上可查看所有网卡地址。"); }
                 catch { Notify("剪贴板暂不可用，请手动复制本机 IP。"); }
@@ -146,6 +153,22 @@ namespace NearDesk
             choice.SelectedItem = devices.FirstOrDefault(d => old != null && d.Id == old.Id) ?? devices.FirstOrDefault();
             Get<Button>("Reconnect").IsEnabled = devices.Length > 0 && !connecting;
         }
+        void SetRemotePassword(string value)
+        {
+            Get<PasswordBox>("RemotePassword").Password = value;
+            Get<TextBox>("VisiblePassword").Text = value;
+        }
+        void FillDevicePassword()
+        {
+            var device = Get<ComboBox>("KnownDevices").SelectedItem as KnownDevice;
+            try {
+                string saved = device == null ? null : settings.DevicePassword(device.Id);
+                SetRemotePassword(saved ?? "");
+                Get<CheckBox>("RememberPassword").IsChecked = saved != null;
+                Get<Button>("ForgetRemotePassword").IsEnabled = saved != null;
+                if (device != null) Get<TextBlock>("RecentDetail").Text = saved != null ? "密码已加密保存 · 点击一键连接" : "此设备未保存密码 · 请填写密码后连接";
+            } catch (Exception ex) { SetRemotePassword(""); Get<CheckBox>("RememberPassword").IsChecked = false; Notify("读取已保存密码失败：" + ex.Message); }
+        }
         void SaveQuality(VideoQuality quality)
         {
             try { settings.Write("quality.dat", quality.Id.ToString()); }
@@ -179,7 +202,7 @@ namespace NearDesk
                         if (!AppRules.ValidPassword(value)) { Notify("请先设置纯英文字母密码。"); return; }
                         settings.Write("password.dat", value); password = value;
                         if (host == null) {
-                            host = new HostService(settings.Certificate(), profile => DesktopCapture.Capture(profile), () => new NativeInput());
+                            host = new HostService(settings.Certificate(), () => new DesktopCapture.Session(), () => new NativeInput());
                             host.Status += message => window.Dispatcher.BeginInvoke(new Action(() => {
                                 if (closed) return;
                                 Notify(message);
@@ -222,15 +245,17 @@ namespace NearDesk
             if (connecting || closed || preview) return;
             string ip = Get<TextBox>("RemoteIp").Text.Trim();
             string pass = showingPassword ? Get<TextBox>("VisiblePassword").Text : Get<PasswordBox>("RemotePassword").Password;
+            bool rememberPassword = Get<CheckBox>("RememberPassword").IsChecked == true;
             if (remembered == null && !AppRules.ValidIp(ip)) { Get<TextBlock>("ConnectionHint").Text = "请输入局域网 IPv4，例如 192.168.1.108"; return; }
             if (!AppRules.ValidPassword(pass)) { Get<TextBlock>("ConnectionHint").Text = "密码须为 1–32 个英文字母"; return; }
             connecting = true; Get<Button>("Connect").IsEnabled = false; Get<Button>("Reconnect").IsEnabled = false;
+            Get<ComboBox>("KnownDevices").IsEnabled = false; Get<CheckBox>("RememberPassword").IsEnabled = false;
             Get<TextBlock>("ConnectionHint").Text = "正在建立加密连接…";
             try {
                 int port = Wire.Port;
                 if (remembered != null) {
                     Get<TextBlock>("ConnectionHint").Text = "正在查找“" + remembered.Name + "”的当前地址…";
-                    var candidates = await Task.Run(() => DeviceDiscovery.Discover(remembered.Ip));
+                    var candidates = await Task.Run(() => DeviceDiscovery.Find(remembered));
                     var found = candidates.FirstOrDefault(d => d.Id == remembered.Id);
                     ip = found == null ? remembered.Ip : found.Ip; port = found == null ? remembered.Port : found.Port;
                     Get<TextBox>("RemoteIp").Text = ip;
@@ -239,14 +264,19 @@ namespace NearDesk
                 if (AppRules.Addresses().Contains(ip) || IPAddress.IsLoopback(IPAddress.Parse(ip))) { Get<TextBlock>("ConnectionHint").Text = "请连接另一台电脑，不能控制本机自身。"; return; }
                 var client = await Task.Run(() => RemoteClient.Connect(ip, pass, cert => Trust(ip, remembered == null ? null : remembered.Id, cert), port));
                 if (closed) { client.Dispose(); return; }
-                try { settings.Remember(new KnownDevice { Id = client.PeerId, Name = client.PeerName, Ip = ip, Port = port }); RefreshKnown(); }
+                try {
+                    settings.Remember(new KnownDevice { Id = client.PeerId, Name = client.PeerName, Ip = ip, Port = port });
+                    if (rememberPassword) settings.SaveDevicePassword(client.PeerId, pass); else settings.ForgetDevicePassword(client.PeerId);
+                    RefreshKnown();
+                    Get<ComboBox>("KnownDevices").SelectedItem = Get<ComboBox>("KnownDevices").Items.Cast<KnownDevice>().FirstOrDefault(d => d.Id == client.PeerId);
+                }
                 catch (Exception ex) { Notify("已连接，但无法记住设备：" + ex.Message); }
                 Get<TextBlock>("RecentDetail").Text = "已核对设备身份 · " + ip + "  ·  " + DateTime.Now.ToString("HH:mm");
                 Get<TextBlock>("ConnectionHint").Text = "已连接 · TLS 1.2 加密";
                 try { new SessionWindow(ip, client, (VideoQuality)Get<ComboBox>("QualityChoice").SelectedItem, quality => { Get<ComboBox>("QualityChoice").SelectedItem = quality; SaveQuality(quality); }) { Owner = window }.ShowDialog(); } finally { client.Dispose(); }
                 Notify("会话已结束，鼠标已释放。");
             } catch (Exception ex) { if (!closed) Get<TextBlock>("ConnectionHint").Text = "连接失败：" + ex.GetBaseException().Message; }
-            finally { connecting = false; if (!closed) { Get<Button>("Connect").IsEnabled = true; Get<Button>("Reconnect").IsEnabled = Get<ComboBox>("KnownDevices").SelectedItem != null; } }
+            finally { connecting = false; if (!closed) { Get<Button>("Connect").IsEnabled = true; Get<Button>("Reconnect").IsEnabled = Get<ComboBox>("KnownDevices").SelectedItem != null; Get<ComboBox>("KnownDevices").IsEnabled = true; Get<CheckBox>("RememberPassword").IsEnabled = true; } }
         }
         public void Show() { window.Show(); }
         public void Snapshot(string path)
@@ -271,6 +301,18 @@ namespace NearDesk
             Get<ComboBox>("QualityChoice").SelectedItem = VideoQuality.High;
             if (settings.Read("quality.dat") != "1") throw new Exception("Quality preference was not saved");
             Get<ComboBox>("QualityChoice").SelectedItem = VideoQuality.Original;
+            string firstId = new string('D', 64), secondId = new string('E', 64);
+            settings.Remember(new KnownDevice { Id = firstId, Name = "Saved password UI fixture", Ip = "192.168.254.253", Port = Wire.Port });
+            settings.SaveDevicePassword(firstId, "FirstLetters"); RefreshKnown();
+            Get<ComboBox>("KnownDevices").SelectedItem = Get<ComboBox>("KnownDevices").Items.Cast<KnownDevice>().First(d => d.Id == firstId);
+            if (Get<PasswordBox>("RemotePassword").Password != "FirstLetters" || Get<CheckBox>("RememberPassword").IsChecked != true) throw new Exception("Selecting device did not load saved credential");
+            settings.Remember(new KnownDevice { Id = secondId, Name = "Another UI fixture", Ip = "192.168.254.252", Port = Wire.Port });
+            settings.SaveDevicePassword(secondId, "SecondLetters"); RefreshKnown();
+            Get<ComboBox>("KnownDevices").SelectedItem = Get<ComboBox>("KnownDevices").Items.Cast<KnownDevice>().First(d => d.Id == secondId);
+            if (Get<PasswordBox>("RemotePassword").Password != "SecondLetters") throw new Exception("Switching devices reused wrong credential");
+            Get<Button>("ForgetRemotePassword").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (settings.DevicePassword(secondId) != null || Get<PasswordBox>("RemotePassword").Password != "" || Get<CheckBox>("RememberPassword").IsChecked != false) throw new Exception("Forget password UI failed");
+            settings.ClearTrust(); RefreshKnown();
             window.Close();
         }
         [STAThread] public static int Main(string[] args)

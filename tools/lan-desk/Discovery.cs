@@ -17,9 +17,9 @@ namespace NearDesk
         public readonly int MaxWidth, JpegQuality, Interval;
         public readonly string Name;
         VideoQuality(byte id, string name, int width, int quality, int interval) { Id = id; Name = name; MaxWidth = width; JpegQuality = quality; Interval = interval; }
-        public static readonly VideoQuality Smooth = new VideoQuality(0, "流畅 · 1600 / 65%", 1600, 65, 100);
-        public static readonly VideoQuality High = new VideoQuality(1, "高清 · 2560 / 90%", 2560, 90, 100);
-        public static readonly VideoQuality Original = new VideoQuality(2, "原画 · 原始分辨率 / 95%", 0, 95, 100);
+        public static readonly VideoQuality Smooth = new VideoQuality(0, "流畅 · 1600 / 65%", 1600, 65, 33);
+        public static readonly VideoQuality High = new VideoQuality(1, "高清 · 2560 / 90%", 2560, 90, 33);
+        public static readonly VideoQuality Original = new VideoQuality(2, "原画 · 原始分辨率 / 95%", 0, 95, 50);
         public static VideoQuality FromId(byte id) { if (id == 0) return Smooth; if (id == 1) return High; if (id == 2) return Original; throw new System.IO.IOException("无效的画质选项。"); }
         public override string ToString() { return Name; }
     }
@@ -94,6 +94,7 @@ namespace NearDesk
             return targets.Take(32).ToArray();
         }
         public static KnownDevice[] Discover(string previousIp) { return Discover(DiscoveryResponder.DefaultPort, Targets(previousIp), 2200); }
+        public static KnownDevice[] Find(KnownDevice device) { return Discover(DiscoveryResponder.DefaultPort, Targets(device.Ip), 2200, device.Id); }
         internal static KnownDevice ParseReply(byte[] data, string nonce, IPEndPoint source)
         {
             if (data.Length > 1024 || !Wire.LocalAddress(source.Address)) return null;
@@ -101,7 +102,7 @@ namespace NearDesk
             if (fields.Length != 5 || fields[0] != "NEARDESK_DEVICE_1" || fields[1] != nonce) return null;
             return KnownDevice.Parse(fields[2] + "|" + fields[4] + "|" + source.Address + "|" + fields[3]);
         }
-        internal static KnownDevice[] Discover(int port, string[] targets, int milliseconds)
+        internal static KnownDevice[] Discover(int port, string[] targets, int milliseconds, string expectedId = null)
         {
             string nonce = Guid.NewGuid().ToString("N");
             byte[] request = Encoding.ASCII.GetBytes("NEARDESK_DISCOVER_1|" + nonce);
@@ -118,6 +119,7 @@ namespace NearDesk
                         var source = new IPEndPoint(IPAddress.Any, 0); byte[] reply = socket.Receive(ref source);
                         var candidate = ParseReply(reply, nonce, source);
                         if (candidate != null && found.Count < 64) found[candidate.Id + "|" + candidate.Ip] = candidate;
+                        if (candidate != null && candidate.Id == expectedId) return found.Values.ToArray();
                     } catch (SocketException ex) { if (ex.SocketErrorCode != SocketError.TimedOut && ex.SocketErrorCode != SocketError.ConnectionReset) throw; }
                 }
             }

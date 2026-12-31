@@ -104,3 +104,5 @@ ZIP 使用安装根目录相对路径，不额外包一层目录，包含 `updat
 更新本地 update.json 中的版本 → 构建与测试 → `npm run updates:package` → 审核生成的 `updates/*.json` 和四个 ZIP → 提交源码与清单到 main → 在对应 GitHub Release 上传相同 ZIP。不得在计算哈希后重新打包或改写同名附件；重新打包必须重新生成并提交清单。
 
 `scripts/package-github-updates.ps1 -Tag v0.2.0` 生成真实清单和 `release/github-assets.json`。发布包只收集显式程序文件与源码资源，不包含本机运行数据、凭据、虚拟环境或测试结果。新客户端只在清单和附件均可读且校验一致时准备安装。
+
+单独发布某个工具时可指定 `-AppId`，例如 `scripts/package-github-updates.ps1 -AppId neardesk -Tag v1.3.0 -SkipBuild`；此时只更新所选工具的 ZIP 和版本清单，其他工具的下载地址保持不变。发布脚本支持 `-Title` 和 `-NotesFile`，可为单工具发布提供对应标题与更新说明。发布前仍需提交源码及清单、推送 main，并确认上传附件与清单的哈希一致。
