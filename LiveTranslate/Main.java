@@ -25,6 +25,7 @@ public class Main extends Activity {
     final Microphone microphone = new Microphone(this);
     TextView micStatus;
     ProgressBar level;
+    CheckBox focus, reduceNoise;
     boolean listening, ready, busy;
     String language = "English";
     TextView status;
@@ -90,6 +91,14 @@ public class Main extends Activity {
         LinearLayout choices = row(root);
         english = button(choices,"英语 → 中文",v->select("English"));
         japanese = button(choices,"日语 → 中文",v->select("Japanese"));
+        LinearLayout modes = row(root);
+        reduceNoise = new CheckBox(this);
+        reduceNoise.setText("远距降噪");
+        reduceNoise.setChecked(true);
+        focus = new CheckBox(this);
+        focus.setText("只听指定的人");
+        modes.addView(reduceNoise);
+        modes.addView(focus);
         status = label(root,"首次使用请选择 Hy-MT2 的 GGUF 文件",14,0xff35685d);
         micStatus = label(root,"",14,0xff35685d);
         level = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -131,6 +140,7 @@ public class Main extends Activity {
     void select(String value) {
         stop();
         language = value;
+        reduceNoise.setChecked(value.equals("English"));
         english.setEnabled(!value.equals("English"));
         japanese.setEnabled(!value.equals("Japanese"));
     }
@@ -250,7 +260,9 @@ public class Main extends Activity {
         listening=true;
         start.setText("停止");
         micStatus.setText("正在加载语音模型…");
-        microphone.start(language.equals("English") ? "en" : "ja");
+        focus.setEnabled(false);
+        reduceNoise.setEnabled(false);
+        microphone.start(language.equals("English") ? "en" : "ja", reduceNoise.isChecked(), focus.isChecked());
     }
 
     void stop() {
@@ -260,6 +272,8 @@ public class Main extends Activity {
     void stop(boolean finish) {
         listening=false;
         microphone.stop(finish);
+        focus.setEnabled(true);
+        reduceNoise.setEnabled(true);
         level.setProgress(0);
         micStatus.setText("");
         if(!finish && active!=null) accept(active.source,true);

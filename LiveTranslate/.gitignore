@@ -9,3 +9,10 @@
 !metadata.py
 !Microphone.java
 !get_asr.py
+!Denoiser.java
+!Speaker.java
+!denoise.bin
+!train_denoise.py
+!res/
+!res/drawable-nodpi/
+!res/drawable-nodpi/launcher.png

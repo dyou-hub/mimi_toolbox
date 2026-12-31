@@ -9,12 +9,14 @@ def java(tool,*args):
  run(jdk/'bin'/(tool+'.exe'),*args)
 sdk='android-35/android.jar'
 tools='android-15/'
-run(tools+'aapt.exe','package','-f','-M','AndroidManifest.xml','-I',sdk,'-F','base.apk')
-java('javac','-encoding','UTF-8','--release','8','-classpath',sdk+';asr/classes.jar;kotlin.jar','-d','classes','Main.java','Prompt.java','Updates.java','Microphone.java')
-java('java','-cp',tools+'lib/d8.jar','com.android.tools.r8.D8','--lib',sdk,'--min-api','28','--output','.',*Path('classes/local/live/translate').glob('Main*.class'),*Path('classes/local/live/translate').glob('Prompt*.class'),*Path('classes/local/live/translate').glob('Updates*.class'),*Path('classes/local/live/translate').glob('Microphone*.class'),'asr/classes.jar','kotlin.jar')
+run(tools+'aapt.exe','package','-f','-M','AndroidManifest.xml','-S','res','-I',sdk,'-F','base.apk')
+java('javac','-encoding','UTF-8','--release','8','-classpath',sdk+';asr/classes.jar;kotlin.jar','-d','classes','Main.java','Prompt.java','Updates.java','Microphone.java','Denoiser.java','Speaker.java')
+java('java','-cp',tools+'lib/d8.jar','com.android.tools.r8.D8','--lib',sdk,'--min-api','28','--output','.',*Path('classes/local/live/translate').glob('Main*.class'),*Path('classes/local/live/translate').glob('Prompt*.class'),*Path('classes/local/live/translate').glob('Updates*.class'),*Path('classes/local/live/translate').glob('Microphone*.class'),*Path('classes/local/live/translate').glob('Denoiser*.class'),*Path('classes/local/live/translate').glob('Speaker*.class'),'asr/classes.jar','kotlin.jar')
 engine=Path('llama-b13866')
 with zipfile.ZipFile('base.apk','a',zipfile.ZIP_DEFLATED) as app:
  app.write('classes.dex')
+ app.write('denoise.bin','assets/denoise.bin')
+ app.write('speaker.onnx','assets/speaker.onnx',zipfile.ZIP_STORED)
  for f in Path('sherpa-onnx-whisper-tiny').glob('tiny-*'):
   if f.name.endswith(('.int8.onnx','-tokens.txt')): app.write(f,'assets/'+f.name,zipfile.ZIP_STORED)
  for f in Path('asr/jni/arm64-v8a').glob('*.so'):
