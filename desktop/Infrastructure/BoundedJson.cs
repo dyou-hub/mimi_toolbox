@@ -5,7 +5,11 @@ using System.Globalization;
 using System.Reflection;
 using System.Text;
 
+#if UPDATES_JSON
+namespace MiniToolbox.Updates.Infrastructure
+#else
 namespace MiniToolbox.Infrastructure
+#endif
 {
     // Small strict JSON codec: no ASP.NET dependency, no type activation, bounded input/depth.
     public sealed class BoundedJson

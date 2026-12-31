@@ -1,4 +1,4 @@
-import copy,ctypes,json,os,sys
+import copy,ctypes,json,os,sys,subprocess
 from pathlib import Path
 from PySide6.QtCore import Qt,QTimer,QPointF,QRectF,Signal
 from PySide6.QtGui import QColor,QPainter,QPen,QFont,QFontDatabase,QIcon,QPixmap,QAction,QPainterPath
@@ -6,7 +6,8 @@ from PySide6.QtWidgets import QScrollArea,QApplication,QMainWindow,QWidget,QVBox
 from controller import Controller,ROOT
 from control import validate,GEARS,GEAR_NAMES
 import startup,math,logging
-from paths import ASSETS
+import update_owner
+from paths import ASSETS,ENTRY
 from screen_ui import ScreenPanel
 from conflicts import vendor_processes,stop_vendor_processes,restore_vendor_processes
 def window_preferences():
@@ -143,7 +144,17 @@ class Window(QMainWindow):
   self.tray=QSystemTrayIcon(self.windowIcon(),self);menu=QMenu();show=menu.addAction('显示控制面板');show.triggered.connect(self.show_full);mini_action=menu.addAction('迷你曲线窗口');mini_action.triggered.connect(self.show_mini);exit=menu.addAction('退出并恢复设备配置');exit.triggered.connect(self.quit_app);self.tray.setContextMenu(menu);self.tray.activated.connect(lambda reason:self.show_preferred() if reason==QSystemTrayIcon.DoubleClick else None)
   self.quitting=False
   if not preview:self.tray.show();self.ctrl.start()
+  updates=QPushButton('版本与更新');updates.clicked.connect(lambda:self.check_updates(False));av.addWidget(updates)
+  if not preview:
+   try:update_owner.write_owner(ROOT);QApplication.instance().aboutToQuit.connect(lambda:update_owner.clear_owner(ROOT))
+   except OSError as error:logging.warning('update owner record unavailable: %s',error)
+  if not preview:QTimer.singleShot(2500,lambda:self.check_updates(True))
   self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(500)
+ def check_updates(self,automatic=False):
+  if self.preview:return
+  try:subprocess.Popen([str(ENTRY),'--update-auto' if automatic else '--check-updates','--owner-pid',str(os.getpid())],creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+  except OSError as error:
+   if not automatic:QMessageBox.warning(self,'无法检查更新',str(error))
  def set_pinned(self,value):
   self.pinned=bool(value)
   for window in [self]+([self.mini] if getattr(self,'mini',None) else []):

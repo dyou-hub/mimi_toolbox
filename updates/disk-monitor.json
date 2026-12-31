@@ -1,0 +1,10 @@
+{
+    "schemaVersion":  1,
+    "appId":  "disk-monitor",
+    "version":  "0.2.0",
+    "downloadUrl":  "https://github.com/dyou-hub/mimi_toolbox/releases/download/v0.2.0/DiskMonitor-Windows.zip",
+    "releaseUrl":  "https://github.com/dyou-hub/mimi_toolbox/releases/tag/v0.2.0",
+    "sha256":  "463dfc5364f2e4faee21bc24f1f895140e588b72e6916a9cfa3ce2e62185a88e",
+    "sizeBytes":  73532,
+    "notes":  "Disk monitor: independent GitHub updates and a new monitor icon."
+}

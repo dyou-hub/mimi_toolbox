@@ -14,6 +14,12 @@ class Launcher
         try
         {
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
+            if (Array.IndexOf(args, "--check-updates") >= 0 || Array.IndexOf(args, "--update-auto") >= 0)
+            {
+                int owner = Process.GetCurrentProcess().Id, index = Array.IndexOf(args, "--owner-pid");
+                if (index >= 0 && index + 1 < args.Length) owner = Int32.Parse(args[index + 1]);
+                return MiniToolbox.Updates.UpdateController.RunStandalone(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "update.json"), root, owner, Array.IndexOf(args, "--update-auto") >= 0);
+            }
             var config = new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(root, "runtime.json")));
             string python = config["python"];
             if (!File.Exists(python)) throw new FileNotFoundException("找不到 Python，请重新运行 cooler:build 指定 Python 路径。", python);

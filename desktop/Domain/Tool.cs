@@ -96,6 +96,12 @@ namespace MiniToolbox.Domain
             items.Add(tool);
         }
         public void Remove(string id) { items.Remove(Get(id)); }
+        public void Replace(ToolRegistration tool)
+        {
+            int index = items.IndexOf(Get(tool.Id));
+            if (items.Any(t => t.Id != tool.Id && String.Equals(t.Location,tool.Location,StringComparison.OrdinalIgnoreCase))) throw new ArgumentException("工具位置重复");
+            items[index] = tool;
+        }
         public void Move(string id, int offset)
         {
             if (offset != -1 && offset != 1) throw new ArgumentException("移动方向无效");

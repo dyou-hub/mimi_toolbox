@@ -1,0 +1,10 @@
+{
+    "schemaVersion":  1,
+    "appId":  "mini-toolbox",
+    "version":  "0.2.0",
+    "downloadUrl":  "https://github.com/dyou-hub/mimi_toolbox/releases/download/v0.2.0/Mini_toolbox-Windows.zip",
+    "releaseUrl":  "https://github.com/dyou-hub/mimi_toolbox/releases/tag/v0.2.0",
+    "sha256":  "901e053abb04a37a07821026ec4d247e8d9d08954ad25daa67b42a1a41eaa2b7",
+    "sizeBytes":  111180,
+    "notes":  "Native toolbox: GitHub version checks, optional automatic updates, new icons."
+}

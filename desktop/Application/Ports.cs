@@ -27,6 +27,11 @@ namespace MiniToolbox.Application
         public string WorkingDirectory;
         public IDictionary<string, object> Values;
     }
+    public sealed class ToolUpdateTarget
+    {
+        public string Executable;
+        public string ManifestPath;
+    }
     public sealed class RunUpdate { public string Text; public double? Progress; }
     public sealed class LaunchResult
     {

@@ -2,7 +2,9 @@
 
 ## 技术决策
 
-交付对象是 Windows 10/11 桌面应用，最低依赖 .NET Framework 4.8。采用 Windows Forms 原生控件与少量自绘，保持已确认的深色双栏布局。桌面版不运行 HTML、Node、WebView2 或 Electron，不监听端口，不启动后台服务，不进行联网更新、遥测或账号登录。原有 src/ 是独立的浏览器设计原型，不打包进桌面应用。
+更新扩展：新增独立的 Updates 限界上下文，位于 shared/Updates/，包含纯领域版本规则、应用端口与用例、GitHub/文件系统适配器和可复用更新窗口；Bootstrap.cs 是该上下文组合根。各程序分别编译引用同一个 MiniToolbox.Updates.dll 与安装助手，不在工具箱领域中引入网络或更新库依赖。工具箱通过 PrepareUpdate 用例验证入口和协议快照，再由组合根调用更新上下文公开接口。详情见 update-protocol.md。
+
+交付对象是 Windows 10/11 桌面应用，最低依赖 .NET Framework 4.8。采用 Windows Forms 原生控件与少量自绘，保持已确认的深色双栏布局。桌面版不运行 HTML、Node、WebView2 或 Electron，不监听端口，不启动后台服务，仅为用户选择的版本检查访问 GitHub，不进行遥测或账号登录。原有 src/ 是独立的浏览器设计原型，不打包进桌面应用。
 
 当前使用系统 csc.exe 编译 C# 5、AnyCPU 程序；64 位 Windows 使用 64 位 CLR。无需额外安装 SDK、NuGet 包或 npm 包。选择系统框架依赖模式，不将 CLR 打包到发布文件里。因此发布文件的大小不包含 Windows 已安装的 .NET Framework。
 
@@ -58,7 +60,7 @@ UI 仅承担读取控件、调用用例和显示结果；排序唯一性由聚�
 
 每次修改先复制候选聚合、验证、保存，再发布为当前内存状态，磁盘错误不会造成界面状态与持久数据不一致。写入先创建同目录临时文件、Flush(true)、File.Replace；保存上一版为 catalog.json.bak。损坏或不支持版本的数据不会静默重置覆盖，启动报错并提供备份位置。采用本地互斥锁确保单实例，避免两个写入者覆盖顺序。
 
-测试可通过 `--data-dir <绝对目录>` 隔离数据；单实例锁仍覆盖所有数据目录，不允许并行实例。
+测试可通过 `--data-dir <绝对目录>` 隔离数据；指定目录使用独立的单实例锁，同一目录不能并发写入。正常启动仍使用默认单实例锁。
 
 ## 运行与资源管理
 
@@ -71,6 +73,8 @@ stdout 单行限制 1 MiB UTF-8，stdout + stderr 合计限制 10 MiB；内存�
 退出码与终态必须同时验证：唯一 result + exit 0 才成功；error、非零退出、缺失终态和错误 runId 均失败。产物仅验证路径并作为文本展示，不自动打开文件或执行输出。
 
 ## 验证
+
+更新扩展另有 updates:test：验证稳定版本数值比较、GitHub 源与哈希约束、24 小时间隔、主动检测、每工具偏好、工具箱元数据／sidecar 识别、路径防护、文件替换与回滚，以及启动器 GUI 的真实退出等待。图标位于 assets/icons/，由 icons:build 生成多尺寸 ICO 与 PNG 并嵌入 EXE。更新器是独立模块化上下文，源级边界检查禁止其 Domain/Application 依赖网络、磁盘或 UI 适配器。
 
 `npm run desktop:test` 编译所有层并运行桌面测试。测试使用真实进程夹具验证协议，夹具不放入 tools/，也不进入发布 ZIP。`npm run check` 检查浏览器原型和桌面依赖；`npm test` 保留原型的回归测试。
 

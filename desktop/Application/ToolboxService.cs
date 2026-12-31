@@ -39,6 +39,28 @@ namespace MiniToolbox.Application
         }
         public void Move(string id, int direction) { Change(c => c.Move(id, direction)); }
         public void Remove(string id) { Change(c => c.Remove(id)); }
+        public ToolRegistration ReloadManifest(string id)
+        {
+            var tool = catalog.Get(id);
+            if (!tool.Enhanced) throw new InvalidOperationException("普通工具无需重新读取协议");
+            string text = files.ReadManifest(tool.ManifestPath); var spec = manifests.Parse(text);
+            if (spec.Id != tool.Id) throw new InvalidOperationException("工具 ID 已变化，请重新导入");
+            files.Resolve(tool.Location,spec.Command,false); files.Resolve(tool.Location,spec.WorkingDirectory,true);
+            var updated = new ToolRegistration(spec.Id,spec.Name,tool.Location,tool.ManifestPath,text,spec);
+            Change(c => c.Replace(updated)); return updated;
+        }
+        public ToolUpdateTarget PrepareUpdate(string id)
+        {
+            var tool = catalog.Get(id);
+            string executable = tool.Location;
+            if (tool.Enhanced)
+            {
+                if (files.ReadManifest(tool.ManifestPath) != tool.ManifestSnapshot) throw new InvalidOperationException("协议已变化，请重新导入后检查更新");
+                executable = files.Resolve(tool.Location, tool.Spec.Command, false);
+            }
+            files.RequireExecutable(executable);
+            return new ToolUpdateTarget { Executable = executable, ManifestPath = tool.ManifestPath };
+        }
         public Task<LaunchResult> Launch(string id, IDictionary<string, object> values, IProgress<RunUpdate> progress, CancellationToken cancellation)
         {
             var tool = catalog.Get(id);

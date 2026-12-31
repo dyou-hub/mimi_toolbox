@@ -1,6 +1,6 @@
 {
   "name": "mini-toolbox",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,7 +19,10 @@
     "monitor:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-disk-monitor.ps1",
     "monitor:test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-disk-monitor.ps1 -Test",
     "cooler:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-blackshark-cooler.ps1",
-    "cooler:test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-blackshark-cooler.ps1 -Test"
+    "cooler:test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-blackshark-cooler.ps1 -Test",
+    "updates:test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-updates.ps1 -Test",
+    "updates:package": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-github-updates.ps1",
+    "icons:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/generate-icons.ps1"
   },
   "engines": {
     "node": ">=20"

@@ -2,6 +2,8 @@
 
 状态：Windows 桌面 MVP 已实现。本文的“必须”为强制契约，“应”为推荐约定，“可”为可选功能。工具协议是增强能力的约定，不是导入工具的门槛。普通 .exe 即使完全不符合协议，也可以导入与启动。
 
+新增兼容扩展：[工具版本检查与 GitHub 自动更新规范](update-protocol.md)。工具可声明 updates、自动检查当前版本，发现新版后提示下载；自动下载安装需由用户开启，默认关闭。现有工具已适配自主管理更新，未适配的第三方 .exe 仍可正常导入。
+
 ## 1. 两级接入与当前范围
 
 | 能力 | 普通工具 | 协议工具 |
@@ -55,6 +57,7 @@ UTF-8 JSON，无注释、尾逗号、重复键或可执行脚本。文件上限 
 | capabilities | string[] / 否 | 能力说明，不重复；默认空数组 |
 | output | object / 否 | 当前仅支持 transport 为 jsonl；省略时默认 jsonl |
 | $schema | string / 否 | 编辑器 Schema 引用 |
+| updates | object / 否 | GitHub 自主管理版本检查与更新，见 update-protocol.md |
 
 未知扩展字段可存在，宿主忽略其语义，但保留协议原文快照。核心已知字段必须符合类型。`docs/mini-tool.schema.json` 是编辑器用的 JSON Schema；原生宿主使用独立有界 JSON 解码与语义校验，不内置通用 JSON Schema 引擎。参数 key 唯一、枚举默认值、路径隔离等跨字段规则由宿主额外校验。
 

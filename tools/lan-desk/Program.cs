@@ -49,6 +49,12 @@ namespace NearDesk
         readonly Window window;
         readonly LocalSettings settings;
         readonly bool preview;
+        readonly MiniToolbox.Updates.UpdateController updates;
+        sealed class UpdateOwner : System.Windows.Forms.IWin32Window
+        {
+            public IntPtr Handle { get; private set; }
+            public UpdateOwner(IntPtr handle) { Handle = handle; }
+        }
         HostService host;
         bool showingPassword, connecting, inputAllowed, closed;
         string password;
@@ -58,6 +64,15 @@ namespace NearDesk
         {
             preview = offline;
             using (var stream = typeof(DeskApp).Assembly.GetManifestResourceStream("MainWindow.xaml")) window = (Window)XamlReader.Load(stream);
+            string iconPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app.ico");
+            if (File.Exists(iconPath)) window.Icon = BitmapFrame.Create(new Uri(iconPath));
+            if (!offline)
+            {
+                try { updates = MiniToolbox.Updates.UpdateController.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "update.json"), AppDomain.CurrentDomain.BaseDirectory, System.Diagnostics.Process.GetCurrentProcess().Id); }
+                catch { Get<Button>("UpdatesNav").Content = "更新配置异常"; }
+                On("UpdatesNav", delegate { if (updates != null) updates.Show(new UpdateOwner(new System.Windows.Interop.WindowInteropHelper(window).Handle)); else MessageBox.Show(window, "无法读取更新设置，远程桌面功能不受影响。请检查程序旁的 update.json。", "版本与更新"); });
+                if (updates != null) window.Loaded += delegate { updates.Start(action => window.Dispatcher.BeginInvoke(action), text => { if (!closed) Get<Button>("UpdatesNav").Content = text; }); };
+            }
             settings = new LocalSettings(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, offline ? "data-preview" : "data"));
             try { password = settings.Read("password.dat"); } catch (CryptographicException) { password = null; }
             if (!AppRules.ValidPassword(password)) password = AppRules.GeneratePassword();
@@ -116,7 +131,7 @@ namespace NearDesk
             });
             Get<CheckBox>("AllowScreen").Unchecked += delegate { Get<CheckBox>("AllowInput").IsChecked = false; };
             Get<CheckBox>("AllowInput").Checked += delegate { Get<CheckBox>("AllowScreen").IsChecked = true; };
-            window.Closed += delegate { closed = true; addressTimer.Stop(); if (host != null) host.Dispose(); };
+            window.Closed += delegate { closed = true; addressTimer.Stop(); if (host != null) host.Dispose(); if (updates != null) updates.Stop(); };
         }
         void UpdateAddresses()
         {

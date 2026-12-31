@@ -4,7 +4,7 @@ $taskRoot = Split-Path -Parent $PSScriptRoot
 $source = Join-Path $taskRoot 'dist/Mini_toolbox'
 $bundle = Join-Path $taskRoot 'release/Mini_toolbox'
 New-Item -ItemType Directory -Path $bundle -Force | Out-Null
-foreach ($file in @('Mini_toolbox.exe', 'Mini_toolbox.exe.config', 'MiniToolbox.Domain.dll', 'MiniToolbox.Application.dll', 'MiniToolbox.Infrastructure.dll')) {
+foreach ($file in @('Mini_toolbox.exe', 'Mini_toolbox.exe.config', 'MiniToolbox.Domain.dll', 'MiniToolbox.Application.dll', 'MiniToolbox.Infrastructure.dll', 'MiniToolbox.Updates.dll', 'MiniToolbox.UpdateHost.exe', 'update.json')) {
     Copy-Item -LiteralPath (Join-Path $source $file) -Destination $bundle -Force
 }
 New-Item -ItemType Directory -Path "$bundle/tools", "$bundle/docs", "$bundle/docs/examples" -Force | Out-Null

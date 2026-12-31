@@ -17,6 +17,7 @@ namespace MiniToolbox.Presentation
         public static Label Label(string text, Color color, int height) { return new Label { Text = text, ForeColor = color, AutoSize = false, Height = height, Font = Body }; }
         public static void Configure(Form form)
         {
+            try { form.Icon = Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath); } catch { }
             form.Font = Body; form.BackColor = Background; form.ForeColor = Text; form.AutoScaleMode = AutoScaleMode.Dpi;
             form.StartPosition = FormStartPosition.CenterScreen;
         }

@@ -1,0 +1,10 @@
+{
+    "schemaVersion":  1,
+    "appId":  "neardesk",
+    "version":  "1.2.0",
+    "downloadUrl":  "https://github.com/dyou-hub/mimi_toolbox/releases/download/v0.2.0/NearDesk-Windows-x64.zip",
+    "releaseUrl":  "https://github.com/dyou-hub/mimi_toolbox/releases/tag/v0.2.0",
+    "sha256":  "45eb5c2d29f0c0ffe77190fbf7252da2d0bbaa097e4e700e37aa2fd989e2fd82",
+    "sizeBytes":  104324,
+    "notes":  "NearDesk: independent GitHub updates and a new desktop icon. Existing device data is preserved."
+}

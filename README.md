@@ -4,6 +4,8 @@
 
 工具箱采用 DDD 分层和 Windows Forms 原生窗口。运行桌面版不需要浏览器、Node 服务或监听本地端口。
 
+新增 **GitHub 版本检查与可选自动更新**：工具箱和三个附带工具均已接入，支持主动检测、发现新版后下载，以及用户开启后的自动更新。适配规范的工具可直接在工具箱里更新。四个程序也各自提供了新的 EXE／任务栏图标。发布包见 [GitHub Releases](https://github.com/dyou-hub/mimi_toolbox/releases)；黑鲨附件是依赖现有环境的更新包。
+
 ## 功能
 
 - **导入已有工具**：普通 `.exe` 无需改造即可登记，支持任意外部路径。
@@ -12,6 +14,7 @@
 - **独立工具目录**：可将自制工具放入 `tools/`，也可以保留在其他位置；导入不会移动或复制程序。
 - **受控任务运行**：协议工具支持取消、120 秒超时、退出码和输出格式检查。
 - **本地存储**：工具登记与顺序保存到当前用户目录，不依赖在线账号。
+- **GitHub 更新**：随时主动检查版本，默认启动时最多每天自动检查一次；自动下载与退出后安装默认关闭，可单独开启。
 
 界面只保留工具列表、导入、参数和启动操作，不包含搜索、分类、市场或账号系统。
 
@@ -65,12 +68,15 @@ release/
     MiniToolbox.Domain.dll
     MiniToolbox.Application.dll
     MiniToolbox.Infrastructure.dll
+    MiniToolbox.Updates.dll
+    MiniToolbox.UpdateHost.exe
+    update.json
     tools/
     docs/
   Mini_toolbox-Windows.zip
 ```
 
-解压后双击 `Mini_toolbox.exe`，保留旁边的三个 DLL 和 config。仓库不跟踪 `dist/`、`release/` 和工具二进制，源码克隆后需要先构建。便携包依赖目标 Windows 已安装的 .NET Framework，不包含运行时安装程序。
+解压后双击 `Mini_toolbox.exe`，保留旁边的全部 DLL、更新助手、update.json 和 config。仓库不跟踪 `dist/`、`release/` 和工具二进制，源码克隆后需要先构建。便携包依赖目标 Windows 已安装的 .NET Framework，不包含运行时安装程序。
 
 ## 使用方式
 
@@ -101,6 +107,7 @@ tools/
 - [工具开发规范书](docs/tool-protocol.md)
 - [JSON Schema](docs/mini-tool.schema.json)
 - [声明模板](docs/examples/mini-tool.json)
+- [版本检查与 GitHub 自动更新规范](docs/update-protocol.md)
 - [桌面使用说明](docs/desktop-user-guide.md)
 
 模板不包含真实可执行程序。能力声明不是操作系统沙箱，工具以当前用户身份运行，请仅导入和启动可信程序。
@@ -127,6 +134,9 @@ desktop/
   Presentation/    深色窗口、工具列表、参数表单与导入对话框
   Program.cs       唯一组合根
   Tests/           真实进程测试与临时夹具
+shared/Updates/    更新限界上下文：领域、应用端口、GitHub 适配器与 UI
+assets/icons/      四个程序的 SVG、PNG 与多尺寸 ICO
+updates/           各程序真实版本、下载地址、大小和 SHA-256 清单
 tools/             可选工具目录与附带工具源码
 docs/              规范、Schema、架构、使用与性能说明
 scripts/           构建、测试、检查及打包脚本
@@ -143,15 +153,18 @@ npm run desktop:test    # 桌面领域、持久化和真实进程测试
 npm run check           # 桌面与网页原型的依赖边界检查
 npm test                # 网页原型回归测试
 npm run size            # 网页原型首屏资源体积
+npm run updates:test    # 版本、来源校验、保留数据、回滚和等待退出
+npm run updates:package # 生成四个 GitHub 更新 ZIP 与实际版本清单
+npm run icons:build     # 重建四个程序的 PNG/ICO；SVG 源文件保留
 ```
 
 附带工具另有 `remote:test`、`monitor:test`、`cooler:test`；具体范围与环境要求见各自 README。它们不属于工具箱核心测试，部分需要交互桌面、额外依赖或专用设备。
 
 ## 轻量设计与性能
 
-核心使用原生窗口，只生成当前工具表单，无托盘常驻、后台轮询或自动更新。只保留当前任务，日志显示限制为最近 16,384 个字符，避免无限缓存。
+核心使用原生窗口，只生成当前工具表单，无托盘常驻或后台轮询。更新只在启动时按间隔触发；自动下载与安装默认关闭，准备好更新后会有助手等待目标程序退出。只保留当前任务，日志显示限制为最近 16,384 个字符，避免无限缓存。
 
-已有本机采样约为 **61–63 MiB 工作集 / 40–41 MiB 私有内存**；核心 exe、三个 DLL 和 config 合计约 **78 KiB**，不包含系统框架。工具本身的资源占用另计，这些数值不是所有机器或长时间运行的保证。[查看测量条件与限制](docs/performance.md)。
+加入更新功能前的本机采样约为 **61–63 MiB 工作集 / 40–41 MiB 私有内存**，不代表新版联网检查或安装期间的峰值。工具本身、联网组件和待安装助手的资源占用另计，这些数值不是所有机器或长时间运行的保证。[查看测量条件与限制](docs/performance.md)。
 
 ## 网页设计原型
 

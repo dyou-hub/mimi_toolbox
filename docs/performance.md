@@ -1,5 +1,7 @@
 # 性能与体积记录
 
+下表为加入 GitHub 更新与新图标之前的 0.1 候选测量，不是 0.2 联网检查／下载／待安装助手的内存上限。新版额外编译一个复用更新库和小型安装助手；未准备更新时不常驻轮询，准备更新后助手等待目标进程退出。程序图标缓存最多 128 项、每项为 24×24 位图，淘汰与控件销毁时释放。
+
 测量日期：2026-12-30。本机 Windows、.NET Framework 4.8.1，AnyCPU 构建在 64 位 CLR 运行；Release 优化，关闭 Server GC。使用 Get-Process 的 WorkingSet64 和 PrivateMemorySize64 采样，没有调用强制 GC、EmptyWorkingSet 或修改系统设置。
 
 | 状态 | 工作集 | 私有内存 | 说明 |

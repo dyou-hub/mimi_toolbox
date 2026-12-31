@@ -15,6 +15,7 @@ namespace MiniToolbox.Presentation
     {
         private readonly ToolboxService service;
         private readonly string toolsDirectory;
+        private readonly Action<ToolRegistration, IWin32Window> updateTool;
         private readonly ToolList list = new ToolList();
         private readonly Panel sidebar = new Panel(), content = new Panel();
         private readonly FlowLayoutPanel details = new FlowLayoutPanel();
@@ -26,9 +27,9 @@ namespace MiniToolbox.Presentation
         private CancellationTokenSource runCancellation;
         private bool refreshing;
         [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
-        public MainForm(ToolboxService service, string toolsDirectory)
+        public MainForm(ToolboxService service, string toolsDirectory, Action<ToolRegistration, IWin32Window> updateTool = null)
         {
-            this.service = service; this.toolsDirectory = toolsDirectory;
+            this.service = service; this.toolsDirectory = toolsDirectory; this.updateTool = updateTool;
             Theme.Configure(this); Text = "Mini_toolbox"; ClientSize = new Size(1080, 710); MinimumSize = new Size(740, 560);
             sidebar.Dock = DockStyle.Left; sidebar.Width = 236; sidebar.BackColor = Theme.Sidebar; sidebar.Padding = new Padding(12, 0, 12, 14); Controls.Add(sidebar);
             var brand = Theme.Label("◇  Mini_toolbox", Theme.Text, 67); brand.Font = Theme.Brand; brand.Dock = DockStyle.Top; brand.Padding = new Padding(10, 22, 0, 0);
@@ -47,6 +48,11 @@ namespace MiniToolbox.Presentation
             list.MoveRequested += (id, direction) => { try { service.Move(id, direction); RefreshList(SelectedId); } catch (Exception ex) { ShowError(ex); } };
             import.Click += delegate { using (var dialog = new ImportDialog(service, toolsDirectory)) if (dialog.ShowDialog(this) == DialogResult.OK) { RefreshList(dialog.Imported.Id); ShowSelected(); } };
             var menu = new ContextMenuStrip();
+            menu.Items.Add("重新读取协议（更新参数与版本）", null, delegate {
+                if (SelectedId == null || runCancellation != null) return;
+                try { string id = SelectedId; service.ReloadManifest(id); RefreshList(id); ShowSelected(); }
+                catch (Exception ex) { ShowError(ex); }
+            });
             menu.Items.Add("移除登记（保留工具文件）", null, delegate {
                 if (SelectedId == null || runCancellation != null) return;
                 if (MessageBox.Show(this, "仅移除工具登记，不删除可执行文件。是否继续？", "移除登记", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
@@ -127,7 +133,14 @@ namespace MiniToolbox.Presentation
                 foreach (var parameter in tool.Spec.Parameters) AddParameter(parameter);
             }
             var actions = new FlowLayoutPanel { Height = 46, WrapContents = false };
-            actions.Controls.Add(launch); actions.Controls.Add(cancel); Add(actions, 8); cancel.Visible = false;
+            actions.Controls.Add(launch); actions.Controls.Add(cancel);
+            if (updateTool != null)
+            {
+                var updates = Theme.Button("检查版本 / 更新", false); updates.Width = 144;
+                updates.Click += delegate { try { updateTool(tool, this); } catch (Exception error) { ShowError(error); } };
+                actions.Controls.Add(updates);
+            }
+            Add(actions, 8); cancel.Visible = false;
             Add(status, 8); Add(output, 8);
             ResizeDetails(); details.ResumeLayout();
         }

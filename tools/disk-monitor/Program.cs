@@ -32,6 +32,7 @@ namespace DiskMonitor
         public MonitorForm()
         {
             Theme.Configure(this); Text = "全盘文件监控 · Mini_toolbox Demo"; ClientSize = new Size(1320, 860); MinimumSize = new Size(1180, 740);
+            MiniToolbox.Updates.UpdateController.Attach(this, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "update.json"), AppDomain.CurrentDomain.BaseDirectory, true);
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(28, 20, 28, 18), ColumnCount = 1, RowCount = 10 };
             foreach (int height in new[] { 44, 34, 54, 48, 68, 66, 48 }) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 78)); layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48)); Controls.Add(layout);

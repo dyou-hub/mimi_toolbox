@@ -1,0 +1,1 @@
+{"provider":"github","appId":"blackshark-cooler","version":"1.1.0","repository":"dyou-hub/mimi_toolbox","manifestPath":"updates/blackshark-cooler.json","executable":"bin/BlackSharkCooler.exe","installRoot":"..","ownerPidFile":"data/gui-process.json","runningMutex":"Local\\BlackSharkCustomController"}

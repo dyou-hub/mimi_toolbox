@@ -1,0 +1,10 @@
+{
+    "schemaVersion":  1,
+    "appId":  "blackshark-cooler",
+    "version":  "1.1.0",
+    "downloadUrl":  "https://github.com/dyou-hub/mimi_toolbox/releases/download/v0.2.0/BlackSharkCooler-Update.zip",
+    "releaseUrl":  "https://github.com/dyou-hub/mimi_toolbox/releases/tag/v0.2.0",
+    "sha256":  "f0cd0491a0a203b55bf38db3a4fa1435ac5f953a028925f38bab8363fe7a8662",
+    "sizeBytes":  136403,
+    "notes":  "Cooler update only: requires the existing Python/PySide6 and sensor environment. Personal settings and sensor binaries are preserved."
+}

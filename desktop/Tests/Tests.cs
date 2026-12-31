@@ -24,6 +24,19 @@ internal static class Tests
     }
     public static int Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--prepare-update-ui")
+        {
+            string profile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"update-ui-profile"); Directory.CreateDirectory(profile);
+            string project = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"..",".."));
+            var reader = new JsonManifestReader(); var svc = new ToolboxService(new FileCatalogRepository(Path.Combine(profile,"catalog.json"),reader),reader,new LocalFiles(),new ProcessExecutor(profile));
+            if (svc.List().Count == 0)
+            {
+                svc.ImportExecutable("近桌 NearDesk",Path.Combine(project,"tools/lan-desk/bin/NearDesk.exe"));
+                svc.ImportExecutable("磁盘监控",Path.Combine(project,"tools/disk-monitor/bin/DiskMonitor.exe"));
+                svc.ImportExecutable("黑鲨散热控制",Path.Combine(project,"tools/blackshark-cooler/bin/BlackSharkCooler.exe"));
+            }
+            Console.WriteLine(profile); return 0;
+        }
         if (args.Length == 1 && args[0] == "--prepare-ui")
         {
             string profile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ui-test-profile"); Directory.CreateDirectory(profile);
@@ -79,6 +92,16 @@ internal static class Tests
                 var repo = new MemoryRepository(); var service = new ToolboxService(repo, new JsonManifestReader(), new LocalFiles(), new ProcessExecutor(root));
                 service.ImportExecutable("fixture", fixture); repo.Fail = true;
                 Throws(() => service.Remove(service.List()[0].Id)); Check(service.List().Count == 1, "mutation leaked");
+            });
+            Test("toolbox update preparation validates executable and manifest snapshot",()=>{
+                var reader=new JsonManifestReader();var svc=new ToolboxService(new MemoryRepository(),reader,new LocalFiles(),new ProcessExecutor(root));
+                var plain=svc.ImportExecutable("updatable fixture",fixture);Check(svc.PrepareUpdate(plain.Id).Executable==fixture,"wrong update target");
+                string manifest=Path.Combine(root,"update-test.json");
+                File.WriteAllText(manifest,new BoundedJson().Serialize(new{protocolVersion="1.0",id="test.update-target",name="Target",version="1.0.0",entry=new{type="executable",command=fixture,cwd="."}}));
+                var enhanced=svc.ImportManifest(manifest);Check(svc.PrepareUpdate(enhanced.Id).ManifestPath==manifest,"manifest path missing");
+                File.AppendAllText(manifest," ");Throws(()=>svc.PrepareUpdate(enhanced.Id));
+                svc.ReloadManifest(enhanced.Id);Check(svc.PrepareUpdate(enhanced.Id).ManifestPath==manifest,"updated manifest was not reloaded");
+                Check(svc.List()[1].Id==enhanced.Id,"reload changed tool order");
             });
             Test("real protocol process receives Unicode and safely quoted arguments", () => {
                 var result = Run("ok", new[] { "with space", "quote\"inside", "ends\\", "中文" }, CancellationToken.None, TimeSpan.FromSeconds(10));
