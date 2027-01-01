@@ -1,8 +1,11 @@
-param([string]$Tag = 'v0.2.0', [switch]$SkipBuild, [ValidateSet('all','mini-toolbox','neardesk','disk-monitor','blackshark-cooler')][string]$AppId = 'all')
+param([string]$Tag = 'v0.2.0', [switch]$SkipBuild, [ValidateSet('all','mini-toolbox','neardesk','disk-monitor','blackshark-cooler','diary')][string]$AppId = 'all')
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
-if ($Tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Use a stable vMAJOR.MINOR.PATCH release tag.' }
+if ($AppId -eq 'diary') {
+    if ($Tag -notmatch '^diary-v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Use diary-vMAJOR.MINOR.PATCH.' }
+} elseif ($Tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Use a stable vMAJOR.MINOR.PATCH release tag.' }
 if (!$SkipBuild) {
+    if ($AppId -eq 'diary') { & "$PSScriptRoot/build-diary.ps1" }
     if ($AppId -in 'all','mini-toolbox') { & "$PSScriptRoot/build-desktop.ps1" }
     if ($AppId -in 'all','disk-monitor') { & "$PSScriptRoot/build-disk-monitor.ps1" }
     if ($AppId -in 'all','neardesk') { & "$PSScriptRoot/build-lan-desk.ps1" }
@@ -23,7 +26,9 @@ $applications = @(
     @{ Id='blackshark-cooler'; Version='1.1.0'; Source="$taskRoot/tools/blackshark-cooler"; Executable='bin/BlackSharkCooler.exe'; Asset='BlackSharkCooler-Update.zip'; Files=@('bin/BlackSharkCooler.exe','bin/BlackSharkCooler.exe.config','bin/MiniToolbox.Updates.dll','bin/MiniToolbox.UpdateHost.exe','bin/update.json','mini-tool.json','requirements.txt'); Notes='Cooler update only: requires the existing Python/PySide6 and sensor environment. Personal settings and sensor binaries are preserved.' }
 )
 $assets = @()
-if ($AppId -ne 'all') { $applications = @($applications | Where-Object { $_.Id -eq $AppId }) }
+if ($AppId -eq 'diary') {
+    $applications = @(@{ Id='diary'; Source="$taskRoot/tools/diary/bin"; Executable='Diary.exe'; Asset='Diary-Windows.zip'; Files=@('Diary.exe','index.html')+$updaterFiles; Notes='Diary: calendar, date-based PNG export and independent updates.' })
+} elseif ($AppId -ne 'all') { $applications = @($applications | Where-Object { $_.Id -eq $AppId }) }
 foreach ($app in $applications) {
     $descriptorPath = if ($app.Id -eq 'blackshark-cooler') { Join-Path $app.Source 'bin/update.json' } else { Join-Path $app.Source 'update.json' }
     $descriptor = [IO.File]::ReadAllText($descriptorPath) | ConvertFrom-Json
@@ -54,7 +59,7 @@ foreach ($app in $applications) {
         }
         Copy-Item -LiteralPath "$($app.Source)/README.md" -Destination "$stage/README.md"
     } else {
-        $toolDirectory = if ($app.Id -eq 'neardesk') { 'lan-desk' } else { 'disk-monitor' }
+        $toolDirectory = if ($app.Id -eq 'neardesk') { 'lan-desk' } elseif ($app.Id -eq 'diary') { 'diary' } else { 'disk-monitor' }
         Copy-Item -LiteralPath "$taskRoot/tools/$toolDirectory/README.md" -Destination "$stage/README.md"
     }
     $hashes = [ordered]@{}

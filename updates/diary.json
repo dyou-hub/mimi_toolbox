@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "appId": "diary",
+  "version": "0.3.0",
+  "downloadUrl": "https://github.com/dyou-hub/mimi_toolbox/releases/download/diary-v0.3.0/Diary-Windows.zip",
+  "releaseUrl": "https://github.com/dyou-hub/mimi_toolbox/releases/tag/diary-v0.3.0",
+  "sha256": "4159a73f4b2dd8da3dec864bf16d92db46dcf31d9c8043373de09263dcf4d806",
+  "sizeBytes": 37487,
+  "notes": "Diary: calendar, date-based PNG export and independent updates."
+}

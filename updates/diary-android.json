@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "appId": "diary-android",
+  "version": "0.3.0",
+  "downloadUrl": "https://github.com/dyou-hub/mimi_toolbox/releases/download/diary-v0.3.0/Diary.apk",
+  "releaseUrl": "https://github.com/dyou-hub/mimi_toolbox/releases/tag/diary-v0.3.0",
+  "sha256": "8fbda794cb03a2ce02ac2e56267cd07086bb90f009400e1a5b2324fb1a7df69d",
+  "sizeBytes": 24974,
+  "notes": "日期隐藏时分，长图按日记日期命名，新增检查更新。",
+  "versionCode": 3
+}

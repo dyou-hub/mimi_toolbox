@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>拾日 · 日记</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:540px;background:#f8f8f6;color:#343844;font-family:system-ui,"Microsoft YaHei",sans-serif}
+button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;min-width:46px;height:46px}
+button:active{opacity:.55}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:6px;padding:12px 13px;color:#646968;position:sticky;top:0;background:#f8f8f6;z-index:2}
+header strong{margin-left:10px;font-size:20px;color:#353b3b}
+.space{flex:1}
+svg{width:23px;height:23px;vertical-align:middle;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+main{padding:0 22px 110px}
+#date{display:flex;align-items:center;gap:15px;color:#858b89;font-size:13px;line-height:1.6;padding:22px 0 18px;border-bottom:1px solid #e4e6e3}
+#date b{font:300 38px/1.2 system-ui;color:#626968;letter-spacing:-2px}
+#body{padding:28px 8px 0}
+textarea,.text{font:17px/1.75 system-ui,"Microsoft YaHei",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;display:block;margin:0;padding:0;width:100%;color:inherit;min-height:1.75em}
+textarea{resize:none;border:none;outline:none;background:none;overflow:hidden;scroll-margin:80px 0 100px}
+figure{margin:12px 0;position:relative}
+img{display:block;width:100%;border-radius:9px}
+figure button{position:absolute;right:6px;top:6px;border-radius:50%;background:#202626aa;color:white;font-size:24px;height:38px;min-width:38px}
+footer{margin-top:36px;font-size:14px;color:#919693;line-height:2.25}
+#date{width:100%;height:auto;text-align:left}
+#date:after{content:'⌄';font-size:18px;margin-left:2px;color:#259da6}
+dialog{width:min(90vw,390px);border:none;border-radius:16px;padding:18px 14px 10px;color:#343844;box-shadow:0 16px 48px #161e2638}
+dialog::backdrop{background:#1d242655}
+#months,#choices{display:flex;align-items:center;justify-content:space-between}
+#months button{font-size:26px;color:#66777a}
+#months select{font:600 23px system-ui;color:inherit;appearance:none;border:0;background:white;text-align:center}
+#calendar{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;row-gap:6px;margin:14px 0 20px}
+#calendar span{font-size:13px;color:#939996;padding-bottom:8px}
+#calendar button{min-width:0;height:auto;aspect-ratio:1;display:grid;align-content:center;font-size:17px;font-weight:550;border-radius:50%}
+#calendar small{font-size:10px;font-weight:400;color:#909695}
+#calendar button[aria-pressed=true]{color:white;background:#28a9b3}
+#calendar button[aria-pressed=true] small{color:white}
+#choices button{color:#087e87;padding:0 10px;font-weight:500}
+#action{position:fixed;bottom:24px;right:max(22px, (100vw - 494px)/2);width:64px;height:64px;border-radius:50%;background:#28a9b3;color:white;box-shadow:0 7px 17px #18333232}
+#action svg{width:26px;height:26px}
+#save{color:#087e87;font-weight:600}
+.row{display:block;text-align:left;width:100%;height:auto;padding:20px 2px;border-bottom:1px solid #e2e5e3}
+.row small{color:#818986;display:block;margin-bottom:7px}
+.row span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#status{font-size:13px;color:#737e7b}
+#notice{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#343b3b;color:white;padding:10px 16px;border-radius:10px;font-size:14px}
+@media(min-width:600px){html{background:#e5eae8}body{min-height:100vh}}
+</style>
+<header id="bar"></header>
+<main>
+<section id="list" hidden></section>
+<section id="entry">
+<button id="date" aria-label="调整日期"></button>
+<div id="body"></div>
+<footer>文　<span id="count"></span> 字</footer>
+</section>
+</main>
+<button id="action"></button>
+<input id="files" type="file" accept="image/*" multiple hidden>
+<div id="notice" hidden role="status"></div>
+<dialog id="picker" aria-label="选择日期">
+ <div id="months">
+  <button id="prev" aria-label="上个月">‹</button>
+  <select id="year" aria-label="年份"></select>
+  <select id="month" aria-label="月份"></select>
+  <button id="next" aria-label="下个月">›</button>
+ </div>
+ <div id="calendar"></div>
+ <div id="choices"><button id="today">返回今天</button><button id="cancel">取消</button><button id="confirm">确定</button></div>
+</dialog>
+<script>
+const $ = id => document.getElementById(id)
+const icons = {
+ capture:'M8 3H3v5 M16 3h5v5 M3 16v5h5 M21 16v5h-5 M7 9h10 M7 12h10 M7 15h6',
+ back:'M20 12H4m7-7-7 7 7 7',
+ edit:'M4 16 16 4l4 4L8 20H4z M13 7l4 4',
+ photo:'M3 5h18v14H3z M3 16l6-6 4 4 3-3 5 5 M16 8h.2',
+ copy:'M8 3h12v14H8z M4 7v14h12',
+ share:'M8 11l8-5 M8 13l8 5 M8 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0 M21 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0 M21 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+ add:'M12 4v16M4 12h16',
+ trash:'M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7'
+}
+function icon(name){return '<svg viewBox="0 0 24 24"><path d="'+icons[name]+'"/></svg>'}
+let db, entries=[], current, mode='read', blocks, cursor, urls=[], timer, busy=false, time
+const sample={id:1,time:new Date(2026,11,31,23,40).getTime(),blocks:['又过了一年了。\n\n最后\n愿你多开心一点。']}
+function message(text){
+ $('notice').textContent=text
+ $('notice').hidden=false
+ clearTimeout(timer)
+ timer=setTimeout(()=>$('notice').hidden=true,2700)
+}
+function button(name,label,callback){
+ const b=document.createElement('button')
+ b.innerHTML=icon(name)
+ b.setAttribute('aria-label',label)
+ b.onclick=callback
+ $('bar').append(b)
+}
+function text(){return blocks.filter(v=>typeof v==='string').join('\n')}
+function count(){$('count').textContent=Array.from(text().replace(/\s/g,'')).length}
+function date(time){
+ const d=new Date(time)
+ return d.getFullYear()+'年'+(d.getMonth()+1)+'月 / 周'+'日一二三四五六'[d.getDay()]
+}
+function imageName(){
+ const d=new Date(time)
+ const pad=n=>String(n).padStart(2,'0')
+ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'.png'
+}
+function displayDate(){
+ $('date').innerHTML='<b>'+new Date(time).getDate()+'</b><span>'+date(time)+'</span>'
+}
+let selected
+const lunar=new Intl.DateTimeFormat('zh-CN-u-ca-chinese',{month:'long',day:'numeric'})
+function lunarDay(day){
+ const parts=lunar.formatToParts(day)
+ const n=Number(parts.find(p=>p.type==='day')?.value)
+ if(n===1)return parts.find(p=>p.type==='month').value
+ const digits='一二三四五六七八九'
+ if(n===30)return '三十'
+ if(n===20)return '二十'
+ if(n===10)return '初十'
+ return ['初','十','廿'][Math.floor(n/10)]+digits[n%10-1]
+}
+for(let y=1900;y<=2100;y++)$('year').add(new Option(y,y))
+for(let m=0;m<12;m++)$('month').add(new Option(m+1+'月',m))
+function calendar(){
+ const year=selected.getFullYear(),month=selected.getMonth()
+ $('year').value=year
+ $('month').value=month
+ const grid=$('calendar')
+ grid.replaceChildren()
+ for(const weekday of '日一二三四五六'){
+   const label=document.createElement('span')
+   label.textContent=weekday
+   grid.append(label)
+ }
+ const first=new Date(year,month,1).getDay()
+ const days=new Date(year,month+1,0).getDate()
+ for(let i=1;i<=days;i++){
+   const day=document.createElement('button')
+   if(i===1)day.style.gridColumnStart=first+1
+   day.setAttribute('aria-pressed',i===selected.getDate())
+   day.autofocus=i===selected.getDate()
+   day.textContent=i
+   const sub=document.createElement('small')
+   sub.textContent=lunarDay(new Date(year,month,i))
+   day.append(sub)
+   day.onclick=()=>{selected.setDate(i);calendar()}
+   grid.append(day)
+ }
+}
+function changeMonth(year,month){
+ const start=new Date(year,month,1)
+ if(start.getFullYear()<1900||start.getFullYear()>2100)return
+ const last=new Date(year,month+1,0).getDate()
+ selected=new Date(year,month,Math.min(last,selected.getDate()))
+ calendar()
+}
+$('date').onclick=()=>{
+ if(busy)return
+ selected=new Date(time)
+ calendar()
+ $('picker').showModal()
+}
+$('prev').onclick=()=>changeMonth(selected.getFullYear(),selected.getMonth()-1)
+$('next').onclick=()=>changeMonth(selected.getFullYear(),selected.getMonth()+1)
+$('year').onchange=$('month').onchange=()=>changeMonth(+$('year').value,+$('month').value)
+$('today').onclick=()=>{selected=new Date();calendar()}
+$('cancel').onclick=()=>$('picker').close()
+$('confirm').onclick=()=>{
+ $('picker').close()
+ const edited=new Date(time)
+ edited.setFullYear(selected.getFullYear(),selected.getMonth(),selected.getDate())
+ if(edited.getTime()===time)return
+ time=edited.getTime()
+ displayDate()
+ if(mode==='read')commit()
+}
+function show(next,item=current){
+ mode=next
+ current=item
+ time=item.time
+ blocks=item.blocks.slice()
+ $('list').hidden=mode!=='list'
+ $('entry').hidden=mode==='list'
+ $('action').hidden=false
+ $('bar').replaceChildren()
+ if(mode==='list'){
+   $('bar').innerHTML='<strong>我的日记</strong>'
+   if(window.Phone){
+     const update=document.createElement('button')
+     update.className='space'
+     update.style.textAlign='right'
+     update.textContent='检查更新'
+     update.onclick=()=>Phone.checkUpdate()
+     $('bar').append(update)
+   }
+   $('list').replaceChildren()
+   for(const e of entries){
+     const row=document.createElement('button')
+     row.className='row'
+     row.innerHTML='<small>'+new Date(e.time).toLocaleDateString('zh-CN')+'</small><span></span>'
+     row.lastChild.textContent=e.blocks.find(v=>typeof v==='string'&&v.trim())||'图片日记'
+     row.onclick=()=>show('read',e)
+     $('list').append(row)
+   }
+   if(!entries.length)$('list').textContent='点击右下角写第一篇日记'
+   action('add','新日记',()=>show('edit',{id:Date.now(),time:Date.now(),blocks:['']}))
+ }else{
+   button('back','返回',back)
+   $('bar').insertAdjacentHTML('beforeend','<span class="space"></span>')
+   displayDate()
+   button('capture','保存日记长图',capture)
+   if(mode==='edit'){
+     $('bar').insertAdjacentHTML('beforeend','<span id="status">编辑中</span><button id="save">保存</button>')
+     $('save').onclick=()=>commit()
+     button('photo','插入图片',choose)
+     action('photo','插入图片',choose)
+   }else{
+     button('share','分享正文',()=>send(true))
+     button('copy','复制正文',()=>send(false))
+     button('trash','删除日记',()=>{if(confirm('删除这篇日记和其中的图片？'))commit(true)})
+     action('edit','编辑',()=>show('edit'))
+   }
+   render()
+ }
+ window.scrollTo(0,0)
+}
+function action(name,label,callback){
+ const b=$('action')
+ b.innerHTML=icon(name)
+ b.setAttribute('aria-label',label)
+ b.onclick=callback
+}
+function render(focusIndex){
+ urls.forEach(url=>URL.revokeObjectURL(url))
+ urls=[]
+ $('body').replaceChildren()
+ let focus
+ blocks.forEach((block,i)=>{
+   if(typeof block==='string'){
+     const el=document.createElement(mode==='edit'?'textarea':'div')
+     el.className='text'
+     if(mode==='edit'){
+       el.rows=1
+       el.value=block
+       el.placeholder=blocks.length===1?'写下今天的事…':''
+       el.onfocus=()=>cursor={el,i}
+       el.oninput=()=>{
+         blocks[i]=el.value
+         resize(el)
+         count()
+       }
+       el.onkeydown=e=>{
+         if(e.key==='Backspace'&&i>0&&el.selectionStart===0&&el.selectionEnd===0){
+           e.preventDefault()
+           removePhoto(i-1)
+         }
+       }
+       $('body').append(el)
+       resize(el)
+       if(i===focusIndex||focusIndex===undefined)focus={el,i}
+     }else{
+       el.textContent=block
+       if(block||blocks.length===1)$('body').append(el)
+     }
+   }else{
+     const figure=document.createElement('figure')
+     const img=new Image()
+     img.alt='日记图片'
+     img.src=URL.createObjectURL(block)
+     urls.push(img.src)
+     figure.append(img)
+     if(mode==='edit'){
+       const remove=document.createElement('button')
+       remove.textContent='×'
+       remove.setAttribute('aria-label','移除图片')
+       remove.onclick=()=>removePhoto(i)
+       figure.append(remove)
+     }
+     $('body').append(figure)
+   }
+ })
+ count()
+ if(focus){
+   cursor=focus
+   const pos=focusIndex===undefined?focus.el.value.length:0
+   focus.el.setSelectionRange(pos,pos)
+   if(focusIndex!==undefined)focus.el.focus()
+ }
+}
+function resize(el){
+ el.style.height='auto'
+ el.style.height=el.scrollHeight+'px'
+}
+function removePhoto(i){
+ const before=blocks[i-1]
+ blocks.splice(i-1,3,before+blocks[i+1])
+ render(i-1)
+ cursor.el.setSelectionRange(before.length,before.length)
+}
+let insertion
+function choose(){
+ if(busy)return
+ insertion={i:cursor.i,pos:cursor.el.selectionEnd}
+ $('files').click()
+}
+$('files').onchange=async e=>{
+ const files=Array.from(e.target.files)
+ e.target.value=''
+ if(!files.length||mode!=='edit')return
+ busy=true
+ $('body').inert=true
+ $('status').textContent='导入中…'
+ try{
+   const photos=[]
+   for(const file of files){
+     const url=URL.createObjectURL(file)
+     try{
+       const image=new Image()
+       image.src=url
+       await image.decode()
+       photos.push(new Blob([await file.arrayBuffer()],{type:file.type}))
+     }catch{message('部分图片无法读取')}
+     finally{URL.revokeObjectURL(url)}
+   }
+   if(photos.length){
+     const {i,pos}=insertion
+     const value=blocks[i]
+     const parts=[value.slice(0,pos)]
+     for(const photo of photos)parts.push(photo,'')
+     parts[parts.length-1]=value.slice(pos)
+     blocks.splice(i,1,...parts)
+     render(i+parts.length-1)
+   }
+ }finally{
+   busy=false
+   $('body').inert=false
+   $('status').textContent='编辑中'
+ }
+}
+function back(){
+ if($('picker').open){$('picker').close();return true}
+ if(busy)return true
+ if(mode==='list')return false
+ if(mode==='edit'){
+   if(time!==current.time||blocks.some((v,i)=>v!==current.blocks[i])||blocks.length!==current.blocks.length){
+     if(!confirm('放弃本次修改？'))return true
+   }
+   show(entries.includes(current)?'read':'list')
+ }else show('list')
+ return true
+}
+function commit(deleting=false){
+ if(busy)return
+ if(!deleting&&!text().trim()&&blocks.length===1)return message('请先输入文字或添加图片')
+ const item={...current,time,blocks:blocks.slice()}
+ const tx=db.transaction('entries','readwrite')
+ busy=true
+ const store=tx.objectStore('entries')
+ if(deleting)store.delete(item.id)
+ else store.put(item)
+ tx.oncomplete=()=>{
+   busy=false
+   entries=entries.filter(e=>e.id!==item.id)
+   if(!deleting)entries.push(item)
+   entries.sort((a,b)=>b.time-a.time)
+   show(deleting?'list':'read',item)
+ }
+ tx.onabort=()=>{
+   busy=false
+   if(mode==='read'){time=current.time;displayDate()}
+   message('保存失败，请检查剩余空间')
+ }
+}
+async function diaryImage(){
+ const canvas=document.createElement('canvas')
+ const ctx=canvas.getContext('2d')
+ const width=412
+ const font='17px system-ui, "Microsoft YaHei", sans-serif'
+ ctx.font=font
+ const rows=[]
+ let y=132
+ for(const block of blocks){
+   if(typeof block==='string'){
+     if(!block)continue
+     for(const paragraph of block.split('\n')){
+       let line=''
+       for(const char of paragraph){
+         if(ctx.measureText(line+char).width>width-60){
+           rows.push({line,y})
+           y+=30
+           line=''
+         }
+         line+=char
+       }
+       rows.push({line,y})
+       y+=30
+     }
+   }else{
+     const image=new Image()
+     const url=URL.createObjectURL(block)
+     try{
+       image.src=url
+       await image.decode()
+     }finally{URL.revokeObjectURL(url)}
+     const height=(width-60)*image.naturalHeight/image.naturalWidth
+     rows.push({image,y:y+12,height})
+     y+=height+24
+   }
+ }
+ const height=y+94
+ const scale=Math.min(1080/width,16384/height,Math.sqrt(16000000/(width*height)))
+ canvas.width=Math.round(width*scale)
+ canvas.height=Math.ceil(height*scale)
+ ctx.scale(scale,scale)
+ ctx.fillStyle='#f8f8f6'
+ ctx.fillRect(0,0,width,height)
+ ctx.fillStyle='#626968'
+ ctx.font='300 38px system-ui'
+ ctx.fillText(new Date(time).getDate(),22,61)
+ ctx.font='13px system-ui'
+ ctx.fillStyle='#858b89'
+ ctx.fillText(date(time),80,51)
+ ctx.fillStyle='#e4e6e3'
+ ctx.fillRect(22,90,width-44,1)
+ ctx.fillStyle='#343844'
+ ctx.font=font
+ for(const row of rows){
+   if(row.image)ctx.drawImage(row.image,30,row.y,width-60,row.height)
+   else ctx.fillText(row.line,30,row.y+22)
+ }
+ ctx.fillStyle='#858b89'
+ ctx.font='14px system-ui'
+ ctx.fillText('文　'+$('count').textContent+' 字',22,y+55)
+ return canvas
+}
+async function capture(){
+ if(busy)return
+ busy=true
+ $('body').inert=true
+ message('正在生成长图…')
+ try{
+   const canvas=await diaryImage()
+   if(window.Phone){
+     const saved=Phone.saveImage(imageName(),canvas.toDataURL('image/png').split(',')[1])
+     message(saved?'已保存到相册':'保存失败，请检查剩余空间')
+   }else{
+     const file=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+     const link=document.createElement('a')
+     link.download=imageName()
+     link.href=URL.createObjectURL(file)
+     link.click()
+     setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+     message('已生成日记长图')
+   }
+ }catch{message('生成失败，请稍后重试')}
+ finally{
+   busy=false
+   $('body').inert=false
+ }
+}
+async function send(share){
+ const value=text()
+ if(window.Phone)return share?Phone.share(value):Phone.copy(value)
+ try{
+   if(share&&navigator.share)await navigator.share({text:value})
+   else{
+     await navigator.clipboard.writeText(value)
+     message('已复制正文')
+   }
+ }catch{message('操作已取消或浏览器权限受限')}
+}
+const request=indexedDB.open('diary',1)
+request.onupgradeneeded=()=>request.result.createObjectStore('entries',{keyPath:'id'}).put(sample)
+request.onsuccess=()=>{
+ db=request.result
+ const query=db.transaction('entries').objectStore('entries').getAll()
+ query.onsuccess=()=>{
+   entries=query.result.sort((a,b)=>b.time-a.time)
+   show(entries.length?'read':'list',entries[0]||sample)
+ }
+}
+request.onerror=()=>message('请允许浏览器使用本地存储')
+</script>
+</html>
