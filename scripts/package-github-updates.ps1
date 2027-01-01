@@ -27,7 +27,7 @@ $applications = @(
 )
 $assets = @()
 if ($AppId -eq 'diary') {
-    $applications = @(@{ Id='diary'; Source="$taskRoot/tools/diary/bin"; Executable='Diary.exe'; Asset='Diary-Windows.zip'; Files=@('Diary.exe','index.html')+$updaterFiles; Notes='Diary: calendar, date-based PNG export and independent updates.' })
+    $applications = @(@{ Id='diary'; Source="$taskRoot/tools/diary/bin"; Executable='Diary.exe'; Asset='Diary-Windows.zip'; Files=@('Diary.exe','index.html')+$updaterFiles; Notes='Diary: new book and sunrise icon.' })
 } elseif ($AppId -ne 'all') { $applications = @($applications | Where-Object { $_.Id -eq $AppId }) }
 foreach ($app in $applications) {
     $descriptorPath = if ($app.Id -eq 'blackshark-cooler') { Join-Path $app.Source 'bin/update.json' } else { Join-Path $app.Source 'update.json' }
