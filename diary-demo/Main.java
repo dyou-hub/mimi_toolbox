@@ -10,6 +10,8 @@ import android.util.Base64InputStream;
 import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.Toast;
+import android.widget.FrameLayout;
+import android.view.WindowInsetsController;
 import java.io.IOException;
 import java.io.ByteArrayInputStream;
 import java.io.OutputStream;
@@ -25,13 +27,25 @@ public class Main extends Activity {
         super.onCreate(state);
         page = new WebView(this);
         page.setBackgroundColor(0xfff8f8f6);
-        page.setOnApplyWindowInsetsListener((view, insets) -> {
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xfff8f8f6);
+        root.addView(page, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        int minimumTop = Math.round(40 * getResources().getDisplayMetrics().density);
+        root.setPadding(0, minimumTop, 0, 0);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
             android.graphics.Insets edges = insets.getInsets(
                 WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
-            view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+            view.setPadding(edges.left, Math.max(minimumTop, edges.top), edges.right, edges.bottom);
             return WindowInsets.CONSUMED;
         });
-        setContentView(page);
+        setContentView(root);
+        root.post(() -> {
+            int darkIcons = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+            WindowInsetsController controller = root.getWindowInsetsController();
+            if (controller != null) controller.setSystemBarsAppearance(darkIcons, darkIcons);
+            root.requestApplyInsets();
+        });
         page.getSettings().setJavaScriptEnabled(true);
         page.getSettings().setDomStorageEnabled(true);
         page.addJavascriptInterface(new Object() {

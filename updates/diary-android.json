@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "appId": "diary-android",
-  "version": "0.3.1",
-  "downloadUrl": "https://github.com/dyou-hub/mimi_toolbox/releases/download/diary-v0.3.1/Diary.apk",
-  "releaseUrl": "https://github.com/dyou-hub/mimi_toolbox/releases/tag/diary-v0.3.1",
-  "sha256": "05bd2316b50c38121d1702d42bb7c0d71703b3145e222c8203679730160aaac0",
+  "version": "0.3.2",
+  "downloadUrl": "https://github.com/dyou-hub/mimi_toolbox/releases/download/diary-v0.3.2/Diary.apk",
+  "releaseUrl": "https://github.com/dyou-hub/mimi_toolbox/releases/tag/diary-v0.3.2",
+  "sha256": "9c2f594f668d6d76def8a5623309576b218817408535b9eabb8c1006bb405a87",
   "sizeBytes": 37575,
-  "notes": "新增书页和朝阳主题的桌面图标。",
-  "versionCode": 4
+  "notes": "顶部按钮下移，避开状态栏和摄像头区域。",
+  "versionCode": 5
 }
